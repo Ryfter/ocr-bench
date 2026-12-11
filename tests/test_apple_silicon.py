@@ -400,3 +400,51 @@ def test_mineru_per_page_flag_reaches_runner(tmp_path):
     assert "--per-page" not in _runner_argv("mineru", _cfg(tmp_path), tmp_path)
     assert "--per-page" in _runner_argv("mineru", _cfg(tmp_path, mineru_per_page=True), tmp_path)
     assert ocr_bench.build_parser().parse_args(["run", "--mineru-per-page"]).mineru_per_page is True
+
+
+# ---- setup_venvs.sh ---------------------------------------------------------
+
+def _setup(*args, venvs="/x/venvs"):
+    import os
+    import shutil
+    import subprocess
+
+    bash = shutil.which("bash")
+    if not bash or sys.platform == "win32":
+        pytest.skip("bash not available")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("OCR_BENCH_")}
+    env["OCR_BENCH_VENVS"] = venvs
+    return subprocess.run(
+        [bash, str(ROOT / "scripts" / "setup_venvs.sh"), "--dry-run", *args],
+        capture_output=True, text=True, env=env, timeout=60,
+    )
+
+
+def test_setup_script_dedupes_aliases_and_uses_venv_root():
+    proc = _setup("--engines", "core,granite-docling,docling,deepseek-ocr,grobid")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert out.count("setup core: ok") == 1
+    assert out.count("setup docling: ok") == 1
+    assert "uv venv /x/venvs/core --python 3.12" in out
+    assert "-e " in out and "[dev]" in out  # core installs the repo editable with pytest
+    import platform as _platform
+
+    if sys.platform == "darwin" and _platform.machine() == "arm64":
+        assert "mlx-vlm" in out
+        assert "download.pytorch.org" not in out
+
+
+def test_setup_script_continues_past_unknown_engine_and_exits_nonzero():
+    proc = _setup("--engines", "nope,pymupdf4llm,alsonope")
+    assert proc.returncode == 2
+    assert "setup nope: FAILED (unknown engine)" in proc.stdout
+    assert "setup pymupdf4llm: ok" in proc.stdout
+    assert "setup alsonope: FAILED (unknown engine)" in proc.stdout
+
+
+def test_setup_script_rejects_unknown_flags():
+    assert _setup("--bogus").returncode == 64
+    assert _setup("--engines").returncode == 64
+    help_proc = _setup("--help")
+    assert help_proc.returncode == 0 and "--engines" in help_proc.stdout

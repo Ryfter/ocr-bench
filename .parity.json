@@ -1,0 +1,9 @@
+{
+  "sets": [
+    {
+      "name": "venv-setup",
+      "members": ["scripts/setup_venvs.ps1", "scripts/setup_venvs.sh"],
+      "ledger": "docs/PARITY.md"
+    }
+  ]
+}
