@@ -21,6 +21,9 @@ class GrobidEngine(Engine):
     def supports_doc(self, doc: DocSpec) -> bool:
         return doc.specialty == "science" and not doc.is_synthetic
 
+    def resolve_device(self, cfg: RunConfig) -> str:
+        return "cpu"
+
     def resolve_python(self, cfg: RunConfig) -> Optional[Path]:
         found = find_venv_python(cfg.venvs_dir, self.venv_name)
         return found or Path(sys.executable)
@@ -41,7 +44,7 @@ class GrobidEngine(Engine):
     def build_worker_args(self, entry: Dict[str, Any], cfg: RunConfig) -> List[str]:
         return [
             "--worker",
-            "--device", "cpu",
+            "--device", self.resolve_device(cfg),
             "--grobid-url", cfg.grobid_url,
             "--timeout", str(cfg.timeout_sec),
         ]
@@ -57,7 +60,7 @@ class GrobidEngine(Engine):
         return [
             "--pdf", str(pdf_path),
             "--out", str(out_md_path),
-            "--device", "cpu",
+            "--device", self.resolve_device(cfg),
             "--grobid-url", cfg.grobid_url,
             "--timeout", str(cfg.timeout_sec),
         ]

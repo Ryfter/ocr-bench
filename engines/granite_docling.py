@@ -27,7 +27,7 @@ class GraniteDoclingEngine(Engine):
         model_id = self._resolve_model(entry, cfg)
         return [
             "--worker",
-            "--device", cfg.device,
+            "--device", self.resolve_device(cfg),
             "--model", model_id,
             "--timeout", str(cfg.timeout_sec),
         ]
@@ -44,7 +44,7 @@ class GraniteDoclingEngine(Engine):
         return [
             "--pdf", str(pdf_path),
             "--out", str(out_md_path),
-            "--device", cfg.device,
+            "--device", self.resolve_device(cfg),
             "--model", model_id,
             "--timeout", str(cfg.timeout_sec),
         ]

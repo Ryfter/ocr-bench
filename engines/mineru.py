@@ -35,7 +35,7 @@ class MinerUEngine(Engine):
         return [
             "--pdf", str(pdf_path),
             "--out", str(out_md_path),
-            "--device", cfg.device,
+            "--device", self.resolve_device(cfg),
             "--backend", backend,
             "--timeout", str(cfg.timeout_sec),
         ]

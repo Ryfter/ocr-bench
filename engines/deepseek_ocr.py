@@ -20,6 +20,10 @@ class DeepSeekOCREngine(Engine):
     def effective_backend(self, entry: Dict[str, Any], cfg: RunConfig) -> str:
         return f"ollama:{self._resolve_model(entry, cfg)}"
 
+    def device_label(self, cfg: RunConfig) -> str:
+        # The Ollama server picks its own accelerator; --device does not reach it.
+        return "ollama-managed"
+
     def resolve_python(self, cfg: RunConfig) -> Optional[Path]:
         found = find_venv_python(cfg.venvs_dir, self.venv_name)
         if found:

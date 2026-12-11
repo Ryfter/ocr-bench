@@ -26,6 +26,17 @@ def configure_utf8() -> None:
             pass
 
 
+_TORCH_DEVICES = ("cuda", "mps", "cpu")
+
+
+def torch_device_name(device: str) -> str:
+    """Normalize a --device value to a torch/Docling accelerator name."""
+    name = (device or "").strip().lower()
+    if name not in _TORCH_DEVICES:
+        raise ValueError(f"unsupported device {device!r}; expected one of {', '.join(_TORCH_DEVICES)}")
+    return name
+
+
 def get_scratch_root() -> Optional[str]:
     """Return bench-scoped scratch temp directory from env if configured."""
     for var in ("TMP", "TEMP", "TMPDIR"):

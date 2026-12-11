@@ -157,6 +157,8 @@ class EngineRunResult:
     references_only: bool = False
     offline_env: Dict[str, str] = field(default_factory=dict)
     docs: List[DocRunResult] = field(default_factory=list)
+    device_requested: str = ""
+    device: str = ""  # what the engine actually ran on (runner-reported when available)
 
     @property
     def attempted_docs(self) -> List[DocRunResult]:
@@ -229,6 +231,8 @@ class EngineRunResult:
             "version": self.version,
             "notes": self.notes,
             "references_only": self.references_only,
+            "device_requested": self.device_requested,
+            "device": self.device,
             "offline_env": self.offline_env,
             "summary": {
                 "attempted_docs": len(self.attempted_docs),
@@ -928,10 +932,22 @@ class Engine(ABC):
     def effective_backend(self, entry: Dict[str, Any], cfg: RunConfig) -> str:
         return str(entry.get("backend", ""))
 
+    def resolve_device(self, cfg: RunConfig) -> str:
+        """Device passed to the runner. Engines without an accelerator build for cfg.device override this."""
+        return cfg.device
+
+    def device_label(self, cfg: RunConfig) -> str:
+        """Device recorded in results when the runner does not report one."""
+        return self.resolve_device(cfg)
+
+    def device_note(self, cfg: RunConfig) -> str:
+        """Why the recorded device differs from the requested one ('' when it does not)."""
+        return ""
+
     def build_worker_args(self, entry: Dict[str, Any], cfg: RunConfig) -> List[str]:
         return [
             "--worker",
-            "--device", cfg.device,
+            "--device", self.resolve_device(cfg),
             "--timeout", str(cfg.timeout_sec),
         ]
 
@@ -946,7 +962,7 @@ class Engine(ABC):
         return [
             "--pdf", str(pdf_path),
             "--out", str(out_md_path),
-            "--device", cfg.device,
+            "--device", self.resolve_device(cfg),
             "--timeout", str(cfg.timeout_sec),
         ]
 
@@ -961,7 +977,12 @@ class Engine(ABC):
             notes=entry.get("notes", ""),
             references_only=self.references_only,
             offline_env=offline_vars,
+            device_requested=cfg.device,
+            device=self.device_label(cfg),
         )
+        note = self.device_note(cfg)
+        if note:
+            result.notes = f"{result.notes} {note}".strip()
 
         avail, info = self.is_available(cfg)
         if not avail:
@@ -1085,6 +1106,8 @@ class Engine(ABC):
                         result.version = str(payload["version"])
                     if payload.get("backend"):
                         result.backend = str(payload["backend"])
+                    if payload.get("device"):
+                        result.device = str(payload["device"])
                     meta = payload.get("metadata") or {}
                     if payload.get("pages"):
                         page_count = int(payload["pages"])

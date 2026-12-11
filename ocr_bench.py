@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -134,6 +135,12 @@ DEFAULT_ENGINE_LIST = [
     "deepseek-ocr",
     "grobid",
 ]
+
+
+def default_device() -> str:
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        return "mps"
+    return "cuda"
 
 
 # ---- Corpus Loading ---------------------------------------------------------
@@ -668,7 +675,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--max-docs", type=int, default=None)
     p_run.add_argument("--no-synthetic", action="store_true")
     p_run.add_argument("--timeout", type=int, default=900, help="Per-doc timeout in seconds")
-    p_run.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
+    p_run.add_argument(
+        "--device",
+        default=default_device(),
+        choices=["cuda", "mps", "cpu"],
+        help="Accelerator for torch engines (default: mps on Apple Silicon, else cuda)",
+    )
     p_run.add_argument("--online", action="store_true", help="Allow HF Hub downloads (default is OFFLINE)")
     p_run.add_argument("--ollama-url", default=os.environ.get("OCR_BENCH_OLLAMA_URL", "http://127.0.0.1:11434"))
     p_run.add_argument("--grobid-url", default=os.environ.get("OCR_BENCH_GROBID_URL", "http://127.0.0.1:8070"))
