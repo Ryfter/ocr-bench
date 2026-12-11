@@ -15,6 +15,9 @@ Independent local benchmarking harness for PDF-to-Markdown and OCR engines acros
 - **One module per contender:** `engines/<name>.py` subclasses `Engine` in `engines/base.py`; `runners/<name>_runner.py` executes inside its own isolated virtual environment (`<venvs>/<name>`), redirects library stdout noise to stderr, and prints exactly ONE JSON object on stdout.
 - **Offline conversions:** Timed engine runs pass `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_DATASETS_OFFLINE=1` (overridable only with `--online` during initial cache warmup) and log the offline flags in `results.json`.
 - **VRAM measurement:** `VramMonitor` polls `nvidia-smi` every 250 ms and subtracts the pre-run idle baseline (`peak_vram_delta_mb`).
+- **Unified memory (macOS):** `RssMonitor` polls `ps` every 250 ms for the runner process-tree RSS (plus the Ollama server delta for `deepseek-ocr`) into `peak_mem_delta_mb` with `mem_kind: unified-rss`. Not comparable with VRAM; see `docs/METHODOLOGY.md` §4.8.
+- **Devices:** `--device cuda|mps|cpu` reaches every runner via `Engine.resolve_device()`. PaddleOCR maps `mps` to CPU. Granite-Docling's `--granite-backend auto|mlx|transformers` is resolved inside the docling venv.
+- **Parallel setup scripts:** `scripts/setup_venvs.ps1` and `scripts/setup_venvs.sh` are a parity set (`.parity.json`); record deliberate differences in `docs/PARITY.md`.
 - **GROBID scoping:** `GrobidEngine.supports_doc()` returns `True` only for non-synthetic `science` docs; GROBID is scored strictly on scholarly reference extraction and never penalized on general layout tasks.
 - **Granite-Docling naming truth:** `granite-docling` targets `ibm-granite/granite-docling-v2-2b` (Granite Docling V2 2B, DocLang); `granite-docling-258m` targets V1 `ibm-granite/granite-docling-258M` (DocTags).
 

@@ -69,6 +69,8 @@ The same pooling gives the per-type rates in the scoresheet.
 
 References-only engines are the exception. Their Markdown is a bibliography extract, not the document, so a missing page split does not fall through to whole-document scoring. Those checks are scored against empty pages and fail closed, including `absent`. `--check-scope document` still overrides that and scores the extract.
 
+**MinerU per-page mode.** MinerU's whole-document CLI output does not always carry a page split (it did not in `p4-full`). `ocr-bench run --mineru-per-page` calls the `mineru` CLI once per page with `--start i --end i` (0-indexed) and writes each page's Markdown to `<slug>.pages.json`, so per-page checks apply. The runner first checks that `mineru --help` lists `--start` and `--end`. If the installed CLI lacks them, or the venv has the MinerU 4 `mineru-kit` CLI (page-range syntax not verified for this harness), it converts the whole document as before and records `metadata.per_page: false` with a `per_page_reason`. Each page reloads MinerU's models, so per-page wall time is much higher and is **not** comparable with a whole-document MinerU run. Use it for check scope, not for speed.
+
 `ocr-bench score --check-scope document` scores **every** engine against the whole document. That gives a like-for-like comparison when one engine cannot be scored per page. In `p4-full`, it moved the per-page engines' check rates by −2.3 to +3.1 points (Granite −2.3, DeepSeek-OCR −1.5, PyMuPDF4LLM −0.8, Marker and PaddleOCR 0, Docling +3.1).
 
 ### 4.3 TEDS-lite (tables)
@@ -111,13 +113,21 @@ The judge is Ollama `gemma4:26b` in vision mode at `temperature: 0`, `seed: 42`,
 - **Privacy:** the judge's free-text rationale is discarded, so no page quotes reach `scores.json`.
 - **Reuse:** `--judge-from <scores.json>` reuses stored judge results by (engine, document) and makes no new judge calls for those documents.
 
-### 4.8 Reliability, speed, VRAM
+### 4.8 Reliability, speed, memory
 
 - **Reliability** $= 1 - \text{fail\_empty\_rate}$ over attempted documents.
 - **Latency** is wall seconds per converted page. The first document in a persistent worker is **cold** (it includes model load). Later documents in the same live worker are **warm**, reported as median and mean. Engines that reload per document (MinerU's CLI) have no warm figure, rather than a cold reload labeled as warm.
 - **Peak VRAM delta:** one idle baseline is sampled before an engine starts, then `nvidia-smi --query-gpu=memory.used` is polled every 250 ms. Delta $= \max(0, \text{peak} - \text{baseline})$. Raw peak is also stored. The sampler sees the whole card, so other resident models inflate raw peak, and a short-lived working set can be missed entirely (Marker in `p4-full`).
 
-Speed and VRAM are **not** part of the quality score. They sit beside it so you can pick quality per second or per GB for your hardware.
+- **Memory field (`peak_mem_delta_mb`, `mem_kind`).** Every doc and engine summary also carries a device-neutral memory figure. On a machine with `nvidia-smi` it equals the VRAM delta above and `mem_kind` is `cuda-vram`. On macOS it is `unified-rss` (next bullet). Elsewhere both are null.
+- **Unified memory (Apple Silicon, `mem_kind: unified-rss`).** There is no `nvidia-smi`, and the GPU shares system RAM. `ps -A -o pid=,ppid=,rss=,comm=` is polled every 250 ms (standard library only), and the RSS of the runner process plus all of its descendants is summed. The runner tree does not exist before the engine starts, so its baseline is 0. A persistent worker's later documents therefore include the model weights it already holds, the same as the VRAM delta. For the Ollama engine (`deepseek-ocr`), the processes named `ollama` (server, menu-bar app, and model-runner children) are added, and their RSS sampled once before the engine starts is subtracted. A one-shot runner that exits before the first sample records null.
+- **Unified RSS is not comparable 1:1 with a CUDA VRAM delta.** It measures a different quantity:
+  - It **overcounts** relative to VRAM: RSS includes everything resident in the process (interpreter, libraries, rendered page images, CPU-side tensors), not only accelerator allocations.
+  - It can **undercount** accelerator memory: Metal buffers held by the GPU driver (MPS, MLX) are not always attributed to process RSS, and macOS compresses idle pages, which leaves RSS. Under memory pressure (other apps sharing the same RAM) RSS falls.
+  - Compare `unified-rss` numbers only with other `unified-rss` numbers from the same Mac, ideally with nothing else heavy running. The scoresheet marks these cells `(RSS)` and heads the column `Peak Mem Δ`.
+- **Device.** Each engine records `device_requested` (`--device`) and `device`, the device it actually ran on as reported by the runner. PaddleOCR has no Metal build, so `--device mps` runs it on CPU, with a note. DeepSeek-OCR records `ollama-managed` because the Ollama server chooses its own accelerator. Granite-Docling's backend (`docling-vlm-mlx:<repo>` or `docling-vlm:<repo>`) is recorded in `backend`.
+
+Speed and memory are **not** part of the quality score. They sit beside it so you can pick quality per second or per GB for your hardware.
 
 ## 5. Overall score
 

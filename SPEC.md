@@ -8,7 +8,7 @@
 
 | Command | Does | Writes |
 |---|---|---|
-| `run` | Runs engines over a corpus manifest. Captures per-doc Markdown (and per-page text when the engine provides it), cold and warm timing, peak VRAM delta, offline flags, and exit status. | `results/<run-id>/results.json`, `results/<run-id>/outputs/<engine>/` |
+| `run` | Runs engines over a corpus manifest. Captures per-doc Markdown (and per-page text when the engine provides it), cold and warm timing, peak VRAM delta (CUDA) or unified-memory RSS delta (macOS, `mem_kind`), requested and actual device, offline flags, and exit status. | `results/<run-id>/results.json`, `results/<run-id>/outputs/<engine>/` |
 | `score` | Computes deterministic metrics (NED, CER, WER, unit checks, TEDS-lite, math, references, synthetic degradation) plus the optional local judge (`--judge`) or stored judge results (`--judge-from`). | `results/<run-id>/scores.json` |
 | `report` | Renders the Markdown scoresheet from `scores.json` alone. | `--out` path (default `results/<run-id>/report.md`) and stdout |
 | `list-engines` | Prints the contender registry. | — |
@@ -27,10 +27,10 @@
 |---|---|---|
 | `pymupdf4llm` | PyMuPDF4LLM (CPU) | Text-layer baseline. Expected ~0 on image-only PDFs. |
 | `docling` | IBM Docling standard pipeline | Layout + TableFormer + OCR |
-| `granite-docling` | Docling VLM pipeline, `ibm-granite/granite-docling-v2-2b` | `granite-docling-258m` selects V1 `ibm-granite/granite-docling-258M` |
+| `granite-docling` | Docling VLM pipeline, `ibm-granite/granite-docling-v2-2b` | `granite-docling-258m` selects V1 `ibm-granite/granite-docling-258M`. `--granite-backend auto\|mlx\|transformers` (MLX on Apple Silicon). |
 | `mineru` | MinerU (`pipeline` or `vlm-transformers`, via `--mineru-backend`) | Per-document CLI. The resolved backend is recorded per document and in `results.json` `config`. |
 | `marker` | `marker-pdf` (Surya OCR + layout) | |
-| `paddleocr` | PaddleOCR PP-StructureV3 | 50-series GPUs need the CUDA 12.9 Paddle wheel (`scripts/setup_venvs.ps1`) |
+| `paddleocr` | PaddleOCR PP-StructureV3 | 50-series GPUs need the CUDA 12.9 Paddle wheel (`scripts/setup_venvs.ps1`). No Metal build: `--device mps` runs it on CPU. |
 | `deepseek-ocr` | Ollama `deepseek-ocr:latest` | Renders pages to PNG and prompts the local Ollama server |
 | `grobid` | GROBID HTTP service | Scholarly references only. Skips non-science documents. |
 

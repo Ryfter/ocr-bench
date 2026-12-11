@@ -78,11 +78,13 @@ Each engine needs its own venv at `<venvs>/<engine-id>/` (`bin/python` or `Scrip
 .\scripts\setup_venvs.ps1 -TempRoot $env:OCR_BENCH_TMP -Engines core,pymupdf4llm,docling,marker,mineru,paddleocr -CudaIndex cu128
 ```
 
-On Linux or macOS, the minimal equivalent for one engine is:
+On macOS or Linux, `scripts/setup_venvs.sh` does the same (venv root `$OCR_BENCH_VENVS`, default `./tmp/venvs`). It also builds a `core` venv with the repo installed and pytest:
 
 ```bash
-uv venv "$OCR_BENCH_TMP/venvs/pymupdf4llm" && uv pip install --python "$OCR_BENCH_TMP/venvs/pymupdf4llm/bin/python" pymupdf pymupdf4llm
+bash scripts/setup_venvs.sh --engines core,pymupdf4llm,docling,marker,mineru,paddleocr
 ```
+
+Each engine installs independently. The script prints one `setup <engine>: ok|FAILED` line per engine and exits with the number of failures. `--dry-run` prints the commands without running them. How the two scripts differ is in [`docs/PARITY.md`](./docs/PARITY.md).
 
 Run, score, report. Paths come from flags or `OCR_BENCH_CORPUS`, `OCR_BENCH_RESULTS`, `OCR_BENCH_VENVS`, `OCR_BENCH_TMP`:
 
@@ -98,9 +100,36 @@ ocr-bench score --run ./results/demo --corpus "$OCR_BENCH_CORPUS"
 ocr-bench report --run ./results/demo --out ./results/demo/SCORESHEET.md
 ```
 
-Useful flags: `--docs math-01,fin-02` (subset), `--merge` (add or replace one engine in an existing `results.json`), `--judge-from <scores.json>` (rescore without new judge calls), `--check-scope document` (score every engine on the whole document).
+Useful flags: `--device cuda|mps|cpu` (default `mps` on Apple Silicon, else `cuda`), `--docs math-01,fin-02` (subset), `--merge` (add or replace one engine in an existing `results.json`), `--judge-from <scores.json>` (rescore without new judge calls), `--check-scope document` (score every engine on the whole document), `--granite-backend auto|mlx|transformers`, `--mineru-per-page` (see below).
 
 Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. Only `scores.json` and `SCORESHEET.md` are committed.
+
+## Apple Silicon
+
+The harness runs on an Apple Silicon Mac (developed on an M4 with 24 GB of unified memory). The CUDA path is unchanged. Build the venvs with `scripts/setup_venvs.sh` (above), then run with `--device mps`, which is the default on Apple Silicon:
+
+```bash
+OCR_BENCH_VENVS=./tmp/venvs bash scripts/setup_venvs.sh --engines core,pymupdf4llm,docling,marker,mineru,paddleocr
+ocr-bench run --corpus "$OCR_BENCH_CORPUS" --engines pymupdf4llm,docling,granite-docling --run-id m4-demo
+```
+
+| Engine | What runs on Apple Silicon | `device` recorded |
+|---|---|---|
+| `pymupdf4llm` | CPU, as everywhere | `cpu` |
+| `docling` | Docling standard pipeline with `AcceleratorDevice.MPS` | `mps` |
+| `granite-docling` | `--granite-backend auto` (default) picks **MLX** when `mlx-vlm` is installed in the docling venv: Docling's VlmPipeline on the MLX framework with `ibm-granite/granite-docling-v2-2b-mlx`. `--granite-backend transformers` uses Transformers on MPS instead. `--granite-backend mlx` fails if MLX is unavailable rather than silently falling back. | `mps` |
+| `marker` | `TORCH_DEVICE=mps` | `mps` |
+| `mineru` | MinerU CLI with `-d mps` (pipeline backend) | `mps` |
+| `paddleocr` | **CPU.** PaddlePaddle has no Metal build, so an `mps` request runs on CPU and the engine's notes say so. | `cpu` |
+| `deepseek-ocr` | Unchanged: the local Ollama server picks its own accelerator | `ollama-managed` |
+| `grobid` | Unchanged: GROBID HTTP service | `cpu` |
+
+- **Backend in results.** Each engine records `device_requested` and `device` in `results.json`. Granite-Docling's `backend` names the framework and model it actually used (`docling-vlm-mlx:ibm-granite/granite-docling-v2-2b-mlx` or `docling-vlm:ibm-granite/granite-docling-v2-2b`).
+- **Memory.** macOS has no `nvidia-smi`. Runs record `peak_mem_delta_mb` with `mem_kind: "unified-rss"`: the peak resident memory of the runner's process tree, plus the Ollama server's growth for `deepseek-ocr`. That figure is **not comparable 1:1 with a CUDA VRAM delta**. Compare it only between engines on the same Mac. See [METHODOLOGY §4.8](./docs/METHODOLOGY.md#48-reliability-speed-memory). On CUDA machines, `peak_vram_delta_mb` is unchanged and `peak_mem_delta_mb` mirrors it with `mem_kind: "cuda-vram"`.
+- **Hardware info.** `results.json` records the chip (`sysctl machdep.cpu.brand_string`), total memory, OS version, and platform. It never records hostname or username.
+- **Weights.** Runs are offline by default. Warm the caches once with `--online` (the MLX build of Granite-Docling is a separate download from the Transformers build).
+- **MinerU per-page.** `--mineru-per-page` calls the MinerU CLI once per page so per-page checks apply. It is much slower (models reload per page), and it falls back to whole-document conversion when the installed CLI has no `--start`/`--end` flags. See [METHODOLOGY §4.2](./docs/METHODOLOGY.md#42-unit-checks-olmocr-bench-style).
+- **Shared memory.** Heavy engines share RAM with everything else on the Mac. Close other model-serving apps before a timed run, or memory pressure will skew both latency and RSS.
 
 ## Add an engine
 
@@ -181,7 +210,7 @@ Pass `pages=` to `write_markdown` whenever the engine can attribute text to page
 - **Granite-Docling** hit the 900 s cap on `pic-03` and `pic-05` (12-page cheat sheets) and crashed twice on `pic-08` (`RuntimeError: Pipeline VlmPipeline failed`). All three score as failed.
 - **GROBID** returned an empty TEI body for `sci-05` and HTTP 500 for `sci-06`, twice each. It is scored on 4 of 6 science documents.
 - **Marker VRAM** was not captured: +2 MB delta, 2422 MB raw peak, which is the idle band.
-- **MinerU** in `p4-full` wrote no per-page output, so its unit checks are document-scoped. That flaw first made it look like a 50.8-point engine with an 8.5% check rate. The root cause and the rescore are in [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md#the-mineru-finding). A page-scoped MinerU number needs one reconversion.
+- **MinerU** in `p4-full` wrote no per-page output, so its unit checks are document-scoped. That flaw first made it look like a 50.8-point engine with an 8.5% check rate. The root cause and the rescore are in [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md#the-mineru-finding). A page-scoped MinerU number needs one reconversion, which `--mineru-per-page` now provides when the installed CLI supports page ranges.
 - **PaddleOCR on RTX 50-series** needs PaddlePaddle's CUDA 12.9 wheel. PyPI `paddlepaddle-gpu` 2.6.2 does not run there. `setup_venvs.ps1` picks the wheel automatically.
 - **One machine, one run, a private 45-document corpus.** Expect your documents to rank engines differently. That is the reason to run this harness yourself.
 
