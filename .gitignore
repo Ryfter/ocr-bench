@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+.venv*
+venv/
+.venv-*/
+venvs/
+outputs/
+
+# Corpus, raw documents, and copyrighted full-text outputs (NEVER commit)
+corpus/
+*.pdf
+*.PDF
+*.gt.txt
+# Raw engine markdown stays ignored. Track only the aggregate scoresheet.
+results/*
+!results/*/
+results/*/*
+!results/*/scores.json
+!results/*/SCORESHEET.md
+results-raw/
+report/
+reports/
+*.raw.md
+
+# Caches & scratch
+.cache/
+caches/
+hf_cache/
+torch_cache/
+tmp/
+*.log
+
+# OS & editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+.claude/
+
+# Secrets
+.env
+.env.*
+.hf_token
+*.key
