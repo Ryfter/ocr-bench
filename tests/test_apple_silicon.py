@@ -91,3 +91,156 @@ def test_docling_runner_device_mapping():
     assert torch_device_name("cpu") == "cpu"
     with pytest.raises(ValueError):
         torch_device_name("metal")
+
+
+# ---- unified-memory monitor -------------------------------------------------
+
+def _ps(rows):
+    """Render `ps -A -o pid=,ppid=,rss=,comm=` output. rss is in KiB, comm may contain spaces."""
+    return "\n".join(f"{pid:>6} {ppid:>6} {rss:>9} {comm}" for pid, ppid, rss, comm in rows) + "\n"
+
+
+def _sampler(tables):
+    it = iter(tables)
+    last = {"t": tables[-1]}
+
+    def fn():
+        try:
+            last["t"] = next(it)
+        except StopIteration:
+            pass
+        return last["t"]
+
+    return fn
+
+
+def _wait_samples(mon, n=6):
+    import time
+
+    deadline = time.time() + 2.0
+    while mon.samples < n and time.time() < deadline:
+        time.sleep(0.005)
+
+
+def test_rss_monitor_sums_runner_process_tree():
+    from engines.base import RssMonitor
+
+    other = (1, 0, 999_999, "/sbin/launchd")
+    tables = [
+        _ps([other]),  # start(): runner not spawned yet
+        _ps([other, (100, 1, 200 * 1024, "python"), (101, 100, 50 * 1024, "python")]),
+        _ps([other, (100, 1, 900 * 1024, "python"), (101, 100, 124 * 1024, "python"),
+             (102, 101, 0, "/opt/tool with space/bin/helper"), (300, 1, 4_000_000, "unrelated")]),
+        _ps([other, (100, 1, 300 * 1024, "python")]),
+    ]
+    mon = RssMonitor(root_pid_fn=lambda: 100, interval=0.001, table_fn=_sampler(tables))
+    mon.start()
+    _wait_samples(mon)
+    peak, base, delta = mon.stop()
+    assert base == 0.0
+    assert peak == 1024.0  # 900 + 124 MiB, the unrelated process and launchd excluded
+    assert delta == 1024.0
+
+
+def test_rss_monitor_tracks_ollama_server_delta():
+    from engines.base import RssMonitor
+
+    idle = [(1, 0, 10, "launchd"), (50, 1, 100 * 1024, "/usr/local/bin/ollama"),
+            (60, 1, 70 * 1024, "/Applications/Ollama.app/Contents/MacOS/Ollama")]
+    busy = [(1, 0, 10, "launchd"), (50, 1, 150 * 1024, "/usr/local/bin/ollama"),
+            (51, 50, 3000 * 1024, "/usr/local/bin/ollama"),  # model runner child of the server
+            (60, 1, 70 * 1024, "/Applications/Ollama.app/Contents/MacOS/Ollama"),
+            (100, 1, 40 * 1024, "python")]
+    table_fn = _sampler([_ps(idle), _ps(busy)])
+    baseline = RssMonitor.sample_ollama_mb(table_fn=lambda: _ps(idle))
+    assert baseline == 170.0  # server + menu-bar app, both named ollama
+    mon = RssMonitor(root_pid_fn=lambda: 100, track_ollama=True, interval=0.001, table_fn=table_fn)
+    mon.start(baseline_mb=baseline)
+    _wait_samples(mon)
+    peak, base, delta = mon.stop()
+    assert base == 170.0
+    assert peak == 150.0 + 3000.0 + 70.0 + 40.0
+    assert delta == peak - 170.0
+
+
+def test_rss_monitor_reports_none_when_runner_never_seen():
+    from engines.base import RssMonitor
+
+    mon = RssMonitor(root_pid_fn=lambda: None, interval=0.001, table_fn=lambda: _ps([(1, 0, 10, "launchd")]))
+    mon.start()
+    _wait_samples(mon, n=3)
+    assert mon.stop() == (None, None, None)
+
+
+def test_rss_monitor_survives_missing_ps():
+    from engines.base import RssMonitor
+
+    mon = RssMonitor(root_pid_fn=lambda: 100, interval=0.001, table_fn=lambda: None)
+    mon.start()
+    assert mon.stop() == (None, None, None)
+
+
+def test_mem_kind_selection():
+    from engines.base import select_mem_kind
+
+    assert select_mem_kind("win32", nvidia_smi_present=True) == "cuda-vram"
+    assert select_mem_kind("linux", nvidia_smi_present=True) == "cuda-vram"
+    assert select_mem_kind("darwin", nvidia_smi_present=False) == "unified-rss"
+    assert select_mem_kind("linux", nvidia_smi_present=False) is None
+
+
+def test_engine_summary_carries_mem_fields():
+    from engines.base import DocRunResult, EngineRunResult
+
+    def _doc(slug, delta, kind):
+        return DocRunResult(
+            slug=slug, specialty="math", is_synthetic=False, synthetic_dpi=None, pages_processed=1,
+            wall_sec=1.0, s_per_page=1.0, is_cold=False, peak_vram_mb=None, baseline_vram_mb=None,
+            peak_vram_delta_mb=None, exit_status=0, timed_out=False, empty_output=False,
+            chars_extracted=100, peak_mem_delta_mb=delta, mem_kind=kind,
+        )
+
+    eng = EngineRunResult(engine_id="docling", display="Docling", family="docling",
+                          docs=[_doc("a", 812.4, "unified-rss"), _doc("b", 1500.06, "unified-rss")])
+    summary = eng.to_dict()["summary"]
+    assert summary["peak_mem_delta_mb"] == 1500.1
+    assert summary["mem_kind"] == "unified-rss"
+    assert summary["peak_vram_delta_mb"] is None
+
+
+def _unified_run():
+    return {
+        "run_id": "m4-smoke",
+        "timestamp_utc": "2026-12-11T00:00:00Z",
+        "offline_mode": True,
+        "hardware": {"gpu": None, "vram_total_mb": None, "chip": "Apple M4", "total_memory_gb": 24.0,
+                     "os_version": "macOS 27.2", "platform": "darwin", "machine": "arm64"},
+        "engines": [{
+            "engine_id": "docling", "display": "Docling Standard", "family": "docling",
+            "backend": "docling-standard-mps", "version": "2", "references_only": False,
+            "device_requested": "mps", "device": "mps", "offline_env": {}, "notes": "",
+            "summary": {"attempted_docs": 1, "skipped_docs": 0, "total_pages": 2, "total_wall_sec": 4.0,
+                        "cold_sec": 4.0, "cold_s_per_page": 2.0, "warm_median_s_per_page": None,
+                        "warm_mean_s_per_page": None, "peak_vram_delta_mb": None, "peak_vram_raw_mb": None,
+                        "peak_mem_delta_mb": 812.4, "mem_kind": "unified-rss", "fail_empty_rate": 0.0},
+            "docs": [],
+        }],
+    }
+
+
+def test_report_labels_unified_memory_and_apple_hardware():
+    from scoring.report import aggregate_scores, render_markdown_report
+
+    doc_scores = {"docling": [{"slug": "math-01", "specialty": "math", "is_synthetic": False, "skipped": False,
+                               "failed_or_empty": False, "text_sim": 0.9, "check_total": 1, "check_passed": 1,
+                               "check_pass_rate": 1.0}]}
+    scores = aggregate_scores(_unified_run(), doc_scores)
+    sv = scores["leaderboard"][0]["speed_vram"]
+    assert sv["peak_mem_delta_mb"] == 812.4
+    assert sv["mem_kind"] == "unified-rss"
+    assert scores["leaderboard"][0]["device"] == "mps"
+    md = render_markdown_report(scores)
+    assert "Apple M4" in md and "24 GB unified memory" in md
+    assert "+812 MB (RSS)" in md
+    assert "Peak Mem Δ" in md and "Peak VRAM Δ" not in md
+    assert "not comparable" in md

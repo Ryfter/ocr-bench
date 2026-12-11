@@ -13,6 +13,7 @@ class DeepSeekOCREngine(Engine):
     name = "deepseek-ocr"
     venv_name = "core"
     runner_script = "deepseek_ocr_runner.py"
+    tracks_ollama_server = True
 
     def _resolve_model(self, entry: Dict[str, Any], cfg: RunConfig) -> str:
         return cfg.deepseek_model or entry.get("ollama_model") or "deepseek-ocr:latest"

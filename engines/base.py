@@ -2,6 +2,7 @@
 
 Modeled on asr-bench/engines/base.py: holds the Engine ABC, result/config
 dataclasses, nvidia-smi VRAM monitor (subtracting pre-run idle baseline),
+`ps`-based unified-memory monitor for Apple Silicon, hardware detection,
 PDF page-range slicer, allow-listed offline environment builder, process-tree
 timeout enforcement (POSIX process group / Windows Job Object), and persistent
 JSON-lines worker runner.
@@ -16,6 +17,7 @@ import collections
 import ctypes
 import json
 import os
+import platform
 import queue
 import re
 import shutil
@@ -141,6 +143,10 @@ class DocRunResult:
     skip_reason: str = ""
     error: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
+    # Device-neutral memory figure: equals peak_vram_delta_mb on CUDA ("cuda-vram"),
+    # runner process-tree RSS (+ Ollama server delta) on macOS ("unified-rss").
+    peak_mem_delta_mb: Optional[float] = None
+    mem_kind: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -207,6 +213,15 @@ class EngineRunResult:
         return round(max(vals), 1) if vals else None
 
     @property
+    def peak_mem_delta_mb(self) -> Optional[float]:
+        vals = [d.peak_mem_delta_mb for d in self.attempted_docs if d.peak_mem_delta_mb is not None]
+        return round(max(vals), 1) if vals else None
+
+    @property
+    def mem_kind(self) -> Optional[str]:
+        return next((d.mem_kind for d in self.attempted_docs if d.mem_kind), None)
+
+    @property
     def fail_empty_rate(self) -> Optional[float]:
         att = self.attempted_docs
         if not att:
@@ -245,6 +260,8 @@ class EngineRunResult:
                 "warm_mean_s_per_page": self.warm_mean_s_per_page,
                 "peak_vram_delta_mb": self.peak_vram_delta_mb,
                 "peak_vram_raw_mb": self.peak_vram_raw_mb,
+                "peak_mem_delta_mb": self.peak_mem_delta_mb,
+                "mem_kind": self.mem_kind,
                 "fail_empty_rate": self.fail_empty_rate,
             },
             "docs": [d.to_dict() for d in self.docs],
@@ -471,6 +488,143 @@ class VramMonitor:
         self.peak_mb = current if current is not None else self.baseline_mb
         if self.baseline_mb is None:
             return self
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+        if self.peak_mb is None or self.baseline_mb is None:
+            return (None, None, None)
+        delta = max(0.0, self.peak_mb - self.baseline_mb)
+        return (round(self.peak_mb, 1), round(self.baseline_mb, 1), round(delta, 1))
+
+
+# ---- Unified-memory monitoring via ps polling (Apple Silicon) ---------------
+
+def select_mem_kind(sys_platform: str, nvidia_smi_present: bool) -> Optional[str]:
+    """Which memory figure a run can measure: CUDA VRAM, macOS unified-memory RSS, or none."""
+    if nvidia_smi_present:
+        return "cuda-vram"
+    if sys_platform == "darwin":
+        return "unified-rss"
+    return None
+
+
+def read_process_table() -> Optional[str]:
+    """Raw `ps` listing (pid, ppid, rss KiB, command path) for every process, or None."""
+    try:
+        proc = subprocess.run(
+            ["ps", "-A", "-o", "pid=,ppid=,rss=,comm="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except Exception:
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _parse_process_table(text: str) -> Dict[int, Tuple[int, int, str]]:
+    table: Dict[int, Tuple[int, int, str]] = {}
+    for line in text.splitlines():
+        parts = line.split(None, 3)
+        if len(parts) < 3:
+            continue
+        try:
+            pid, ppid, rss_kb = int(parts[0]), int(parts[1]), int(parts[2])
+        except ValueError:
+            continue
+        table[pid] = (ppid, rss_kb, parts[3] if len(parts) > 3 else "")
+    return table
+
+
+def _with_descendants(table: Dict[int, Tuple[int, int, str]], roots: set) -> set:
+    children: Dict[int, List[int]] = {}
+    for pid, (ppid, _rss, _comm) in table.items():
+        children.setdefault(ppid, []).append(pid)
+    found = set()
+    stack = [r for r in roots if r in table]
+    while stack:
+        pid = stack.pop()
+        if pid in found:
+            continue
+        found.add(pid)
+        stack.extend(children.get(pid, []))
+    return found
+
+
+def _ollama_roots(table: Dict[int, Tuple[int, int, str]]) -> set:
+    return {pid for pid, (_ppid, _rss, comm) in table.items() if os.path.basename(comm).lower() == "ollama"}
+
+
+def _rss_mb(table: Dict[int, Tuple[int, int, str]], pids: set) -> float:
+    return sum(table[p][1] for p in pids) / 1024.0
+
+
+class RssMonitor:
+    """Polls `ps` every `interval` seconds for the runner process tree's resident memory.
+
+    Apple Silicon has no nvidia-smi; GPU work shares system RAM. The runner tree did not exist
+    before launch, so its baseline is zero. With `track_ollama`, the Ollama server processes
+    (and their model-runner children) are added, and `baseline_mb` should be their pre-run RSS
+    from `sample_ollama_mb()`. Same start/stop contract as VramMonitor.
+    """
+
+    def __init__(
+        self,
+        root_pid_fn,
+        track_ollama: bool = False,
+        interval: float = 0.25,
+        table_fn=read_process_table,
+    ):
+        self._root_pid_fn = root_pid_fn
+        self._track_ollama = track_ollama
+        self._interval = interval
+        self._table_fn = table_fn
+        self.baseline_mb: Optional[float] = None
+        self.peak_mb: Optional[float] = None
+        self.samples = 0
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    @staticmethod
+    def sample_ollama_mb(table_fn=read_process_table) -> Optional[float]:
+        text = table_fn()
+        if text is None:
+            return None
+        table = _parse_process_table(text)
+        return round(_rss_mb(table, _with_descendants(table, _ollama_roots(table))), 1)
+
+    def _sample(self) -> Optional[float]:
+        text = self._table_fn()
+        if text is None:
+            return None
+        self.samples += 1
+        table = _parse_process_table(text)
+        root = self._root_pid_fn()
+        pids = _with_descendants(table, {root}) if root in table else set()
+        if not pids and not self._track_ollama:
+            return None
+        if self._track_ollama:
+            pids |= _with_descendants(table, _ollama_roots(table))
+        return _rss_mb(table, pids)
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            val = self._sample()
+            if val is not None and (self.peak_mb is None or val > self.peak_mb):
+                self.peak_mb = val
+            self._stop.wait(self._interval)
+
+    def start(self, baseline_mb: Optional[float] = None) -> "RssMonitor":
+        self.baseline_mb = baseline_mb if baseline_mb is not None else 0.0
+        self.peak_mb = None
+        self.samples = 0
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
@@ -895,6 +1049,13 @@ class PersistentWorker:
         self.kill()
 
 
+def _read_pid(pid_file: Path) -> Optional[int]:
+    try:
+        return int(pid_file.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
 def _runners_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "runners"
 
@@ -909,6 +1070,7 @@ class Engine(ABC):
     runner_script: str = ""
     references_only: bool = False
     reloads_per_doc: bool = False  # True for CLI-per-doc engines that cannot stay warm
+    tracks_ollama_server: bool = False  # unified-memory runs add the Ollama server's RSS delta
 
     def supports_doc(self, doc: DocSpec) -> bool:
         return True
@@ -997,6 +1159,9 @@ class Engine(ABC):
 
         # Sample ONE pre-run idle VRAM baseline before launching this engine's worker/first doc.
         engine_baseline_vram_mb = query_gpu_memory_mb()
+        mem_kind = select_mem_kind(sys.platform, nvidia_smi_present=engine_baseline_vram_mb is not None)
+        track_ollama = mem_kind == "unified-rss" and self.tracks_ollama_server
+        ollama_baseline_mb = RssMonitor.sample_ollama_mb() if track_ollama else None
 
         print(f"\n[{entry['display']}] running {len(docs)} docs (offline={cfg.offline})", flush=True)
         pid_file = cfg.tmp_dir / "pids" / f"{entry['id']}.pid"
@@ -1044,6 +1209,8 @@ class Engine(ABC):
                 err = ""
                 wall = 0.0
                 peak_mb = base_mb = delta_mb = None
+                mem_delta_mb: Optional[float] = None
+                rmon: Optional[RssMonitor] = None
 
                 try:
                     pdf_to_run, page_count, tmp_slice = prepare_doc_pdf(doc, cfg.tmp_dir)
@@ -1051,6 +1218,11 @@ class Engine(ABC):
                     print(f"  [{idx}/{len(docs)}] {doc.slug} ({page_count}p, {mode_lbl})...", flush=True)
 
                     vmon = VramMonitor().start(baseline_mb=engine_baseline_vram_mb)
+                    if mem_kind == "unified-rss":
+                        rmon = RssMonitor(
+                            root_pid_fn=lambda: _read_pid(pid_file),
+                            track_ollama=track_ollama,
+                        ).start(baseline_mb=ollama_baseline_mb)
                     t0 = time.perf_counter()
                     if worker is not None:
                         payload, rc, timed_out, err = worker.call(
@@ -1072,11 +1244,17 @@ class Engine(ABC):
                         )
                     wall = time.perf_counter() - t0
                     peak_mb, base_mb, delta_mb = vmon.stop()
+                    if mem_kind == "cuda-vram":
+                        mem_delta_mb = delta_mb
+                    elif rmon is not None:
+                        mem_delta_mb = rmon.stop()[2]
                 except Exception as exc:
                     rc = 1
                     timed_out = False
                     err = f"{type(exc).__name__}: {exc}"
                 finally:
+                    if rmon is not None:
+                        rmon.stop()
                     if tmp_slice and not cfg.keep_temp_slices:
                         try:
                             tmp_slice.unlink(missing_ok=True)
@@ -1114,7 +1292,12 @@ class Engine(ABC):
 
                 s_per_page = wall / max(page_count, 1)
                 status_tag = "TIMEOUT" if timed_out else ("ERR" if rc != 0 else ("EMPTY" if empty else "OK"))
-                vram_str = f", VRAM +{delta_mb:.0f}MB" if delta_mb is not None else ""
+                if delta_mb is not None:
+                    vram_str = f", VRAM +{delta_mb:.0f}MB"
+                elif mem_delta_mb is not None:
+                    vram_str = f", RSS +{mem_delta_mb:.0f}MB"
+                else:
+                    vram_str = ""
                 print(f"    -> {status_tag} {wall:.2f}s ({s_per_page:.2f}s/p, {chars} chars{vram_str})", flush=True)
 
                 result.docs.append(DocRunResult(
@@ -1137,6 +1320,8 @@ class Engine(ABC):
                     output_pages_relpath=rel_pages if out_pages.is_file() else None,
                     error=sanitize_paths(err, sanitize_roots),
                     metadata=meta,
+                    peak_mem_delta_mb=mem_delta_mb,
+                    mem_kind=mem_kind if mem_delta_mb is not None else None,
                 ))
         finally:
             if worker is not None:
