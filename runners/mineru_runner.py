@@ -5,6 +5,11 @@ Note: Because MinerU executes via its CLI per document (reloading models each
 invocation), `MinerUEngine.reloads_per_doc = True` prevents misreporting CLI
 reloads as warm latency. Enforces `--timeout` on the inner CLI subprocess and
 pins `--source local` when `OCR_BENCH_OFFLINE=1`.
+
+`--per-page` (opt-in, `ocr-bench run --mineru-per-page`) calls the legacy `mineru` CLI once
+per page with `--start i --end i` so every page gets its own Markdown and per-page checks
+apply. It needs a CLI whose `--help` lists `--start` and `--end`; otherwise, and for
+`mineru-kit`, the runner converts the whole document and records why in metadata.
 """
 import argparse
 import json
@@ -15,7 +20,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from runners._common import configure_utf8, get_scratch_root, run_worker_or_oneshot, write_markdown
@@ -134,6 +139,81 @@ def _extract_pages(tmp_out: Path, total_pages: int) -> Optional[List[str]]:
     return pages
 
 
+def cli_supports_page_range(help_text: str) -> bool:
+    return "--start" in help_text and "--end" in help_text
+
+
+def probe_help(mineru_exe: Path) -> str:
+    try:
+        proc = subprocess.run(
+            [str(mineru_exe), "--help"], capture_output=True, text=True, timeout=120, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return (proc.stdout or "") + (proc.stderr or "")
+
+
+def _legacy_cmd(mineru_exe: Path, pdf_path: str, out_dir: Path, backend: str, device: str, offline: bool) -> List[str]:
+    cmd = [str(mineru_exe), "-p", pdf_path, "-o", str(out_dir), "-b", backend, "-d", device]
+    if offline:
+        cmd.extend(["--source", "local"])
+    return cmd
+
+
+def _kit_cmd(kit: Path, pdf_path: str, tmp_out: Path, tier: str) -> List[str]:
+    # mineru-kit defaults to local models. Never pass --remote.
+    return [
+        str(kit),
+        "parse",
+        pdf_path,
+        "-o", str(tmp_out / "mineru.zip"),
+        "--pages", "all",
+        "--tier", tier,
+        "--format", "zip",
+    ]
+
+
+def _run_whole_doc(cmd: List[str], tmp_out: Path, pages: int, timeout_sec: int) -> Tuple[str, Optional[List[str]]]:
+    subprocess.run(cmd, check=True, stdout=sys.stderr, stderr=sys.stderr, timeout=timeout_sec)
+    _unpack_outputs(tmp_out)
+    md_files = sorted(tmp_out.rglob("*.md"))
+    if not md_files:
+        raise RuntimeError("mineru produced no .md output")
+    md = md_files[0].read_text(encoding="utf-8", errors="replace")
+    page_texts = _extract_pages(tmp_out, pages)
+    if not page_texts or not any(part.strip() for part in page_texts):
+        # The scorer then falls back to document-scoped checks (`check_scope: document`).
+        print("mineru: no per-page text found in output; writing no .pages.json", file=sys.stderr)
+        page_texts = None
+    return md, page_texts
+
+
+def run_per_page(
+    mineru_exe: Path,
+    pdf_path: str,
+    pages: int,
+    out_root: Path,
+    backend: str,
+    device: str,
+    offline: bool,
+    timeout_sec: int,
+) -> List[str]:
+    """One CLI call per page (0-indexed --start/--end). Returns each page's Markdown ('' if none)."""
+    deadline = time.perf_counter() + timeout_sec
+    page_texts: List[str] = []
+    for idx in range(pages):
+        remaining = deadline - time.perf_counter()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(cmd="mineru --per-page", timeout=timeout_sec)
+        out_dir = out_root / f"p{idx:04d}"
+        cmd = _legacy_cmd(mineru_exe, pdf_path, out_dir, backend, device, offline)
+        cmd.extend(["--start", str(idx), "--end", str(idx)])
+        subprocess.run(cmd, check=True, stdout=sys.stderr, stderr=sys.stderr, timeout=remaining)
+        md_files = sorted(out_dir.rglob("*.md"))
+        page_texts.append(md_files[0].read_text(encoding="utf-8", errors="replace").strip() if md_files else "")
+    return page_texts
+
+
 def _unpack_outputs(tmp_out: Path) -> None:
     for zpath in list(tmp_out.rglob("*.zip")):
         dest = zpath.with_suffix("")
@@ -148,9 +228,20 @@ def main() -> None:
     ap.add_argument("--out", default=None)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--backend", default="pipeline", choices=["pipeline", "vlm-transformers"])
+    ap.add_argument("--per-page", action="store_true")
     ap.add_argument("--worker", action="store_true")
     ap.add_argument("--timeout", type=int, default=900)
     args = ap.parse_args()
+    offline = os.environ.get("OCR_BENCH_OFFLINE") == "1"
+
+    def per_page_plan(mineru_exe: Path, kit: Optional[Path]) -> Tuple[bool, str]:
+        if not args.per_page:
+            return False, ""
+        if kit is not None:
+            return False, "mineru-kit CLI: per-page mode not implemented; converted the whole document"
+        if not cli_supports_page_range(probe_help(mineru_exe)):
+            return False, "installed mineru CLI has no --start/--end; converted the whole document"
+        return True, ""
 
     def convert_one(pdf_path: str, out_path: str, timeout_sec: Optional[int]) -> Dict[str, Any]:
         import importlib.metadata
@@ -170,49 +261,22 @@ def main() -> None:
         tier = _TIER_FOR_BACKEND.get(args.backend, "basic")
 
         eff_timeout = timeout_sec or args.timeout or 900
+        per_page, per_page_reason = per_page_plan(mineru_exe, kit)
         tmp_out = Path(tempfile.mkdtemp(prefix="mineru_out_", dir=get_scratch_root()))
         try:
             t0 = time.perf_counter()
-            if kit is not None:
-                # mineru-kit defaults to local models. Never pass --remote.
-                zip_path = tmp_out / "mineru.zip"
-                cmd = [
-                    str(kit),
-                    "parse",
-                    pdf_path,
-                    "-o", str(zip_path),
-                    "--pages", "all",
-                    "--tier", tier,
-                    "--format", "zip",
-                ]
+            if per_page:
+                page_texts = run_per_page(
+                    mineru_exe, pdf_path, pages, tmp_out, args.backend, args.device, offline, eff_timeout
+                )
+                md = "\n\n".join(page_texts)
             else:
-                cmd = [
-                    str(mineru_exe),
-                    "-p", pdf_path,
-                    "-o", str(tmp_out),
-                    "-b", args.backend,
-                    "-d", args.device,
-                ]
-                if os.environ.get("OCR_BENCH_OFFLINE") == "1":
-                    cmd.extend(["--source", "local"])
-            subprocess.run(
-                cmd,
-                check=True,
-                stdout=sys.stderr,
-                stderr=sys.stderr,
-                timeout=eff_timeout,
-            )
+                if kit is not None:
+                    cmd = _kit_cmd(kit, pdf_path, tmp_out, tier)
+                else:
+                    cmd = _legacy_cmd(mineru_exe, pdf_path, tmp_out, args.backend, args.device, offline)
+                md, page_texts = _run_whole_doc(cmd, tmp_out, pages, eff_timeout)
             elapsed = time.perf_counter() - t0
-            _unpack_outputs(tmp_out)
-            md_files = sorted(tmp_out.rglob("*.md"))
-            if not md_files:
-                raise RuntimeError("mineru produced no .md output")
-            md = md_files[0].read_text(encoding="utf-8", errors="replace")
-            page_texts = _extract_pages(tmp_out, pages)
-            if not page_texts or not any(part.strip() for part in page_texts):
-                # The scorer then falls back to document-scoped checks (`check_scope: document`).
-                print("mineru: no per-page text found in output; writing no .pages.json", file=sys.stderr)
-                page_texts = None
             chars = write_markdown(out_path, md, pages=page_texts)
         finally:
             shutil.rmtree(tmp_out, ignore_errors=True)
@@ -229,11 +293,14 @@ def main() -> None:
             "elapsed_sec": round(elapsed, 3),
             "version": version,
             "backend": f"mineru-{args.backend}",
+            "device": "mineru-kit-default" if kit is not None else args.device,
             "metadata": {
                 "backend": args.backend,
                 "tier": tier if kit is not None else None,
                 "cli": "mineru-kit" if kit is not None else "mineru",
                 "page_split": page_texts is not None,
+                "per_page": per_page,
+                **({"per_page_reason": per_page_reason} if per_page_reason else {}),
             },
         }
 

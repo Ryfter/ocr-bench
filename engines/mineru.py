@@ -38,4 +38,5 @@ class MinerUEngine(Engine):
             "--device", self.resolve_device(cfg),
             "--backend", backend,
             "--timeout", str(cfg.timeout_sec),
+            *(["--per-page"] if cfg.mineru_per_page else []),
         ]

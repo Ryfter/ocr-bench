@@ -336,3 +336,67 @@ def test_granite_backend_flag_reaches_runner(tmp_path):
         assert _argv_value(_worker_argv(engine_id, cfg), "--backend") == "transformers"
         assert _argv_value(_runner_argv(engine_id, cfg, tmp_path), "--backend") == "transformers"
     assert _argv_value(_worker_argv("granite-docling", _cfg(tmp_path)), "--backend") == "auto"
+
+
+# ---- MinerU per-page --------------------------------------------------------
+
+_MINERU2_HELP = """Usage: mineru [OPTIONS]
+  -p, --path PATH          local filepath or directory. support pdf, png, jpg, jpeg files
+  -o, --output PATH        output local directory
+  -b, --backend [pipeline|vlm-transformers|vlm-sglang-engine|vlm-sglang-client]
+  -s, --start INTEGER      The starting page for PDF parsing, beginning from 0.
+  -e, --end INTEGER        The ending page for PDF parsing, beginning from 0.
+  -d, --device TEXT        Device mode for model inference, e.g., "cpu", "cuda", "mps".
+"""
+
+
+def test_mineru_page_range_probe():
+    from runners.mineru_runner import cli_supports_page_range
+
+    assert cli_supports_page_range(_MINERU2_HELP) is True
+    assert cli_supports_page_range("Usage: mineru [OPTIONS]\n  -p, --path PATH\n  -o, --output PATH\n") is False
+    assert cli_supports_page_range("") is False
+
+
+def _fake_mineru(tmp_path: Path) -> Path:
+    exe = tmp_path / "bin" / "mineru"
+    exe.parent.mkdir(parents=True)
+    exe.write_text(
+        f"#!{sys.executable}\n"
+        "import argparse, pathlib, sys\n"
+        f"HELP = {_MINERU2_HELP!r}\n"
+        "if '--help' in sys.argv:\n"
+        "    print(HELP); sys.exit(0)\n"
+        "ap = argparse.ArgumentParser()\n"
+        "for f in ('-p', '-o', '-b', '-d', '--source'): ap.add_argument(f)\n"
+        "ap.add_argument('--start', type=int); ap.add_argument('--end', type=int)\n"
+        "a = ap.parse_args()\n"
+        "assert a.start == a.end, 'one page per call'\n"
+        "stem = pathlib.Path(a.p).stem\n"
+        "out = pathlib.Path(a.o) / stem / 'auto'\n"
+        "out.mkdir(parents=True)\n"
+        "(out / f'{stem}.md').write_text(f'page {a.start} via {a.d}', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    exe.chmod(0o755)
+    return exe
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="fake CLI uses a POSIX shebang")
+def test_mineru_per_page_runs_cli_once_per_page(tmp_path):
+    from runners.mineru_runner import probe_help, run_per_page
+
+    exe = _fake_mineru(tmp_path)
+    assert "--start" in probe_help(exe)
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4 stub")
+    pages = run_per_page(
+        exe, str(pdf), 3, tmp_path / "out", backend="pipeline", device="mps", offline=True, timeout_sec=60
+    )
+    assert pages == ["page 0 via mps", "page 1 via mps", "page 2 via mps"]
+
+
+def test_mineru_per_page_flag_reaches_runner(tmp_path):
+    assert "--per-page" not in _runner_argv("mineru", _cfg(tmp_path), tmp_path)
+    assert "--per-page" in _runner_argv("mineru", _cfg(tmp_path, mineru_per_page=True), tmp_path)
+    assert ocr_bench.build_parser().parse_args(["run", "--mineru-per-page"]).mineru_per_page is True
