@@ -39,7 +39,7 @@ from engines.base import (
     RunConfig,
     parse_page_range,
     prepare_doc_pdf,
-    query_gpu_info,
+    query_hardware_info,
 )
 from scoring.judge import DEFAULT_JUDGE_MODEL, judge_doc
 from scoring.metrics import (
@@ -398,7 +398,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_dir = results_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     out_json = run_dir / "results.json"
-    hardware = query_gpu_info()
+    hardware = query_hardware_info()
 
     engine_results: List[Any] = []
     if getattr(args, "merge", False) and out_json.is_file():

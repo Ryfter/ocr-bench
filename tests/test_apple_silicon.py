@@ -244,3 +244,46 @@ def test_report_labels_unified_memory_and_apple_hardware():
     assert "+812 MB (RSS)" in md
     assert "Peak Mem Δ" in md and "Peak VRAM Δ" not in md
     assert "not comparable" in md
+
+
+# ---- hardware detection -----------------------------------------------------
+
+def test_hardware_info_on_apple_silicon_without_identity():
+    import getpass
+    import json
+    import platform as _platform
+
+    from engines.base import query_hardware_info
+
+    sysctl = {"machdep.cpu.brand_string": "Apple M4", "hw.memsize": "25769803776"}
+    hw = query_hardware_info(
+        sys_platform="darwin",
+        machine="arm64",
+        sysctl_fn=sysctl.get,
+        mac_version="27.2",
+        gpu_info_fn=lambda: {"gpu": None, "vram_total_mb": None},
+    )
+    assert hw["chip"] == "Apple M4"
+    assert hw["total_memory_gb"] == 24.0
+    assert hw["os_version"] == "macOS 27.2"
+    assert hw["platform"] == "darwin" and hw["machine"] == "arm64"
+    assert hw["gpu"] is None and hw["vram_total_mb"] is None
+    blob = json.dumps(hw).lower()
+    assert not {"hostname", "node", "user", "username"} & set(hw)
+    for ident in (_platform.node(), getpass.getuser()):
+        if ident and len(ident) > 2:
+            assert ident.lower() not in blob
+
+
+def test_hardware_info_keeps_cuda_fields_and_tolerates_missing_sysctl():
+    from engines.base import query_hardware_info
+
+    hw = query_hardware_info(
+        sys_platform="darwin",
+        machine="arm64",
+        sysctl_fn=lambda _key: None,
+        mac_version="",
+        gpu_info_fn=lambda: {"gpu": "RTX 5090", "vram_total_mb": 32607.0},
+    )
+    assert hw["gpu"] == "RTX 5090" and hw["vram_total_mb"] == 32607.0
+    assert hw["chip"] is None and hw["total_memory_gb"] is None

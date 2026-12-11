@@ -463,6 +463,55 @@ def query_gpu_info() -> Dict[str, Any]:
     return {"gpu": None, "vram_total_mb": None}
 
 
+def _sysctl(key: str) -> Optional[str]:
+    try:
+        proc = subprocess.run(["sysctl", "-n", key], capture_output=True, text=True, timeout=5, check=False)
+    except Exception:
+        return None
+    out = proc.stdout.strip()
+    return out if proc.returncode == 0 and out else None
+
+
+def _total_memory_bytes_posix() -> Optional[int]:
+    try:
+        return int(os.sysconf("SC_PAGE_SIZE")) * int(os.sysconf("SC_PHYS_PAGES"))
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def query_hardware_info(
+    sys_platform: Optional[str] = None,
+    machine: Optional[str] = None,
+    sysctl_fn=_sysctl,
+    mac_version: Optional[str] = None,
+    gpu_info_fn=query_gpu_info,
+) -> Dict[str, Any]:
+    """Static hardware metadata for results.json: GPU fields plus chip, memory, OS, platform.
+
+    Never records hostname or username.
+    """
+    plat = sys_platform or sys.platform
+    info: Dict[str, Any] = dict(gpu_info_fn())
+    info["platform"] = plat
+    info["machine"] = machine or platform.machine()
+    chip: Optional[str] = None
+    mem_bytes: Optional[int] = None
+    if plat == "darwin":
+        chip = sysctl_fn("machdep.cpu.brand_string")
+        raw = sysctl_fn("hw.memsize")
+        mem_bytes = int(raw) if raw and raw.isdigit() else None
+        ver = platform.mac_ver()[0] if mac_version is None else mac_version
+        os_version = f"macOS {ver}" if ver else "macOS"
+    else:
+        chip = platform.processor() or None
+        mem_bytes = _total_memory_bytes_posix() if plat != "win32" else None
+        os_version = f"{platform.system()} {platform.release()}".strip()
+    info["chip"] = chip
+    info["total_memory_gb"] = round(mem_bytes / 1024 ** 3, 1) if mem_bytes else None
+    info["os_version"] = os_version
+    return info
+
+
 class VramMonitor:
     """Polls nvidia-smi every `interval` seconds to capture peak VRAM minus pre-run idle baseline."""
 
