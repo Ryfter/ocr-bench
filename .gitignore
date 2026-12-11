@@ -24,6 +24,11 @@ results/*
 results/*/*
 !results/*/scores.json
 !results/*/SCORESHEET.md
+# Published registry and the offline combined report. Run outputs stay ignored.
+!results/evals.json
+!results/interactive-report.html
+!results/combined/leaderboard.json
+!results/combined/report-data.json
 results-raw/
 report/
 reports/

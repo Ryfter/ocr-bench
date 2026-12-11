@@ -1,0 +1,25 @@
+{
+  "evals": {
+    "p4-full": {
+      "corpus": {
+        "name": "ocr-bench-v1",
+        "version": "1"
+      },
+      "engines": [
+        "granite-docling",
+        "mineru",
+        "marker",
+        "deepseek-ocr",
+        "paddleocr",
+        "docling",
+        "pymupdf4llm",
+        "grobid"
+      ],
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "notes": "",
+      "run_dir": "results/p4-full"
+    }
+  },
+  "schema_version": 1
+}

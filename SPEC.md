@@ -4,13 +4,14 @@
 
 ## CLI
 
-`ocr_bench.py` (installed as `ocr-bench`) has four subcommands:
+`ocr_bench.py` (installed as `ocr-bench`) has five subcommands:
 
 | Command | Does | Writes |
 |---|---|---|
 | `run` | Runs engines over a corpus manifest. Captures per-doc Markdown (and per-page text when the engine provides it), cold and warm timing, peak VRAM delta (CUDA) or unified-memory RSS delta (macOS, `mem_kind`), requested and actual device, offline flags, and exit status. | `results/<run-id>/results.json`, `results/<run-id>/outputs/<engine>/` |
 | `score` | Computes deterministic metrics (NED, CER, WER, unit checks, TEDS-lite, math, references, synthetic degradation) plus the optional local judge (`--judge`) or stored judge results (`--judge-from`). | `results/<run-id>/scores.json` |
-| `report` | Renders the Markdown scoresheet from `scores.json` alone. | `--out` path (default `results/<run-id>/report.md`) and stdout |
+| `report` | Renders the Markdown scoresheet from one run's `scores.json` (`--run`). `report --html` renders the combined offline report from the eval registry. | Markdown: `--out` (default `results/<run-id>/report.md`). HTML: `--out` (default `results/interactive-report.html`) and `--json-out` (default `results/combined/report-data.json`) |
+| `evals` | `list`, `add`, `update`, `validate`, `rebuild`. Registers runs by hardware target without moving them. `update` replaces only the named engines in that one run. | `results/evals.json`. `rebuild` writes `results/combined/leaderboard.json` and `results/combined/SCORESHEET.md` |
 | `list-engines` | Prints the contender registry. | — |
 
 ## Architecture
@@ -50,4 +51,5 @@
 - Importing `ocr_bench`, `engines`, or `scoring` imports no torch, docling, paddle, or marker module.
 - Every runner prints one parseable JSON object per document. Timeouts kill the runner's whole process tree.
 - `report` renders from `scores.json` alone, so a clean clone can regenerate `results/<run-id>/SCORESHEET.md`.
+- `evals rebuild` writes the same combined bytes on a second run, with no clock time. `report --html` is one file and does not reference a remote asset.
 - Git holds no PDFs, no `.gt.txt`, no converted page text, no original filenames, no usernames, hostnames, private IPs, absolute local paths, or credentials. `checks/*.jsonl` strings stay at most 200 characters (enforced by a unit test).

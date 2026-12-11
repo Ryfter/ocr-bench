@@ -6,7 +6,7 @@
 
 ## Results: `p4-full` (RTX 5090, 45 docs, 423 pages, offline)
 
-Full tables: [`results/p4-full/SCORESHEET.md`](./results/p4-full/SCORESHEET.md). Interpretation and caveats: [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md).
+Full tables: [`results/p4-full/SCORESHEET.md`](./results/p4-full/SCORESHEET.md). Offline interactive report: [`results/interactive-report.html`](./results/interactive-report.html) (open the file; it does not load anything from the network). Interpretation and caveats: [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md).
 
 | Rank | Engine | Overall | Checks | Synth OCR | Text sim | Struct/Math | Judge | Fail/Empty |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -102,7 +102,102 @@ ocr-bench report --run ./results/demo --out ./results/demo/SCORESHEET.md
 
 Useful flags: `--device cuda|mps|cpu` (default `mps` on Apple Silicon, else `cuda`), `--docs math-01,fin-02` (subset), `--merge` (add or replace one engine in an existing `results.json`), `--judge-from <scores.json>` (rescore without new judge calls), `--check-scope document` (score every engine on the whole document), `--granite-backend auto|mlx|transformers`, `--mineru-per-page` (see below).
 
-Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. Only `scores.json` and `SCORESHEET.md` are committed.
+Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. A published run commits `scores.json` and `SCORESHEET.md`. The registry and the combined report are committed separately (below).
+
+## Evals registry
+
+`results/evals.json` (`schema_version` 1) is the list of published runs. Each eval is keyed by its run id (`p4-full`) and records:
+
+| Field | Meaning |
+|---|---|
+| `hardware_target` | Stable id, such as `firefly-rtx5090` or `droid-m4` |
+| `label` | Human label, such as `RTX 5090 32 GB` |
+| `run_dir` | Relative path `results/<id>` |
+| `engines` | Engine ids recorded at `add` or `update` |
+| `corpus.name` / `corpus.version` | From `corpus-manifest.json`. Version is `corpus_version`, or the trailing `-vN` on `corpus_name` |
+| `notes` | Optional text |
+
+`ocr-bench evals add` reads the run and the manifest. It does not move or rewrite that run's files. Adding the same run id or the same `hardware_target` again fails and leaves the registry untouched.
+
+```bash
+ocr-bench evals list
+ocr-bench evals add --run results/p4-full --target firefly-rtx5090 --label "RTX 5090 32 GB"
+ocr-bench evals update --run results/p4-full --engines marker,docling --from results/refresh/scores.json
+ocr-bench evals validate
+ocr-bench evals rebuild
+ocr-bench report --html
+# optional paths (these are the defaults)
+ocr-bench report --html --out results/interactive-report.html --json-out results/combined/report-data.json
+```
+
+`evals rebuild` writes `results/combined/leaderboard.json` and `results/combined/SCORESHEET.md`. Rows are sorted by target id, then by score. Neither file contains a clock time, so running rebuild again writes the same bytes. `report --html` reads the same registered runs and writes the HTML plus `results/combined/report-data.json`. That JSON is the object the page embeds.
+
+`evals validate` checks three things: every registered `run_dir` exists and its `scores.json` is schema 1, every manifest doc's checks file exists and every `checks/*.jsonl` slug is in the manifest, and every string in those checks is at most 200 characters.
+
+`evals list` prints one row per eval. The engine column is read from the current `scores.json` when that file is present.
+
+### Add a new engine run
+
+Score the engine into the run you want to publish, then rebuild. `--merge` keeps the other engines in that run's `results.json`. `--judge-from` reuses judge rows so you do not call the judge again.
+
+```bash
+ocr-bench run --merge --engines myengine --run-id p4-full --corpus "$OCR_BENCH_CORPUS" --results ./results
+ocr-bench score --run results/p4-full --corpus "$OCR_BENCH_CORPUS" --judge-from results/p4-full/scores.json
+ocr-bench evals rebuild
+ocr-bench report --html
+```
+
+If the new scores live in a different directory, splice only those engines into the registered run. Other engines in that run, and every other target, stay as they are:
+
+```bash
+ocr-bench evals update --run results/p4-full --engines myengine --from results/myengine-only/scores.json
+ocr-bench evals rebuild
+```
+
+### Add a new hardware target
+
+Keep the old run where it is. Register the new directory under a new target id. `add` will not rewrite `results/p4-full`.
+
+```bash
+ocr-bench evals add --run results/m4-full --target droid-m4 --label "Apple M4 24 GB"
+ocr-bench evals rebuild
+ocr-bench report --html
+```
+
+The report's target filter lists **Both** plus each label. The comparison table's speed ratio is warm seconds per page on the first target id divided by the second. Target ids are sorted, so for these two it is `droid-m4/firefly-rtx5090`. Below 1 means the first id is faster.
+
+### Add corpus documents and checks
+
+1. Add a `docs` entry to `corpus-manifest.json` with an anonymous slug (`math-06`, not the original filename).
+2. Add `checks/<slug>.jsonl`. Every string in a check, including `text`, `before`, `after`, and `latex`, must be at most 200 characters.
+3. `ocr-bench evals validate`
+4. Rescore with the previous judge file: `ocr-bench score --run results/<id> --corpus "$OCR_BENCH_CORPUS" --judge-from results/<id>/scores.json`
+5. `ocr-bench evals rebuild` and `ocr-bench report --html`
+
+### Refresh an engine or a document
+
+```bash
+ocr-bench run --merge --engines marker --docs math-01 --run-id p4-full --corpus "$OCR_BENCH_CORPUS" --results ./results
+ocr-bench score --run results/p4-full --corpus "$OCR_BENCH_CORPUS" --judge-from results/p4-full/scores.json
+ocr-bench evals rebuild && ocr-bench report --html
+```
+
+To copy one engine out of a separate scores file instead of rescoring in place, use `evals update --engines marker --from <that scores.json>`.
+
+### Atomic writes
+
+`evals.json`, `results/combined/*`, the HTML report, and the `scores.json` rewritten by `evals update` are written to a temporary file in the same directory and renamed into place.
+
+### `report-data.json`
+
+`schema_version` 1. Keys, in the shape the page uses:
+
+- `targets[]`: `eval_id`, `hardware_target`, `label`, `run_dir`, `corpus` (`name`, `version`), `notes`
+- `specialties`: `math`, `finance`, `science`, `business`, `diagrams`, `pictures`, `degraded`, `refs`
+- `rows[]`: one engine on one target. Includes `overall_score`, `warm_s_per_page`, `specialty_scores`, `degraded` (`sim_150dpi`, `sim_96dpi`, `degradation_delta`), `refs`, `components`, and `docs[]` (slug, specialty, and numeric metrics only — not the judge blob)
+- `comparisons[]`: one object per engine. `targets[]` holds `overall_score` and `warm_s_per_page` for each registered target. `speed_ratio` is `warm(first target id) / warm(second target id)`. `speed_ratio_of` is those two ids joined by `/`. The ratio is null when either warm time is missing.
+
+The page embeds that JSON in a `script type="application/json"` tag. `<` in the JSON is escaped so a value cannot close the script. The page builds the table, the scatter plot, and the drill-down with `textContent`. The scatter is warm seconds per page on a log x-axis against overall score, one point per engine per target. Specialty tabs switch the table's score column and hide synthetic pages; the degraded tab shows those pages. Ratios stored from 0 to 1 are shown as percents, and degradation delta is shown in percentage points. A references-only or not-run engine is labeled in the table. The target filter limits the table, the scatter, and the engine drill to that hardware. Open the file from disk; there is no stylesheet or script URL.
 
 ## Apple Silicon
 

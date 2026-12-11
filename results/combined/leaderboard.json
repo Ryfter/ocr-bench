@@ -1,0 +1,432 @@
+{
+  "rows": [
+    {
+      "backend": "docling-vlm:ibm-granite/granite-docling-v2-2b",
+      "check_scope": "page",
+      "cold_s_per_page": 10.51,
+      "components": {
+        "check_pass_rate": 0.8,
+        "reliability": 0.9333,
+        "struct_math": 0.9159,
+        "synth_sim": 0.8583,
+        "text_sim": 0.8114,
+        "vlm_judge_norm": 0.7764
+      },
+      "degraded": {
+        "degradation_delta": -0.0071,
+        "sim_150dpi": 0.8619,
+        "sim_96dpi": 0.8548
+      },
+      "device": "",
+      "display": "Granite-Docling V2 2B",
+      "engine_id": "granite-docling",
+      "eval_id": "p4-full",
+      "fail_empty_rate": 0.0667,
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "math_score": 0.9844,
+      "mem_kind": null,
+      "not_run": false,
+      "overall_score": 83.51,
+      "peak_mem_delta_mb": null,
+      "peak_vram_delta_mb": 29455.0,
+      "ref_score": 0.4202,
+      "references_only": false,
+      "refs": {
+        "anchor_fidelity": 0.3718,
+        "count_recall": 0.5331,
+        "docs_scored": 4,
+        "ref_score": 0.4202,
+        "references_only": false
+      },
+      "run_dir": "results/p4-full",
+      "specialty_scores": {
+        "business": 89.48,
+        "diagrams": 81.09,
+        "finance": 92.73,
+        "math": 90.85,
+        "pictures": 47.81,
+        "science": 81.01
+      },
+      "teds_lite": 0.8473,
+      "text_cer": 0.1954,
+      "version": "2.158.0",
+      "warm_s_per_page": 9.416
+    },
+    {
+      "backend": "mineru-vlm-transformers",
+      "check_scope": "document",
+      "cold_s_per_page": 4.182,
+      "components": {
+        "check_pass_rate": 0.8231,
+        "reliability": 1.0,
+        "struct_math": 0.9079,
+        "synth_sim": 0.8293,
+        "text_sim": 0.8199,
+        "vlm_judge_norm": 0.6726
+      },
+      "degraded": {
+        "degradation_delta": -0.0056,
+        "sim_150dpi": 0.8321,
+        "sim_96dpi": 0.8265
+      },
+      "device": "",
+      "display": "MinerU 2.5",
+      "engine_id": "mineru",
+      "eval_id": "p4-full",
+      "fail_empty_rate": 0.0,
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "math_score": 0.8568,
+      "mem_kind": null,
+      "not_run": false,
+      "overall_score": 83.04,
+      "peak_mem_delta_mb": null,
+      "peak_vram_delta_mb": 11170.0,
+      "ref_score": 0.8655,
+      "references_only": false,
+      "refs": {
+        "anchor_fidelity": 0.8333,
+        "count_recall": 0.9405,
+        "docs_scored": 4,
+        "ref_score": 0.8655,
+        "references_only": false
+      },
+      "run_dir": "results/p4-full",
+      "specialty_scores": {
+        "business": 84.1,
+        "diagrams": 67.37,
+        "finance": 90.81,
+        "math": 87.01,
+        "pictures": 68.83,
+        "science": 87.15
+      },
+      "teds_lite": 0.959,
+      "text_cer": 0.186,
+      "version": "4.4.4",
+      "warm_s_per_page": null
+    },
+    {
+      "backend": "marker-surya-cuda",
+      "check_scope": "page",
+      "cold_s_per_page": 1.642,
+      "components": {
+        "check_pass_rate": 0.8462,
+        "reliability": 1.0,
+        "struct_math": 0.6343,
+        "synth_sim": 0.8439,
+        "text_sim": 0.8095,
+        "vlm_judge_norm": 0.7041
+      },
+      "degraded": {
+        "degradation_delta": -0.0033,
+        "sim_150dpi": 0.8455,
+        "sim_96dpi": 0.8422
+      },
+      "device": "",
+      "display": "Marker (Surya)",
+      "engine_id": "marker",
+      "eval_id": "p4-full",
+      "fail_empty_rate": 0.0,
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "math_score": 0.35,
+      "mem_kind": null,
+      "not_run": false,
+      "overall_score": 80.19,
+      "peak_mem_delta_mb": null,
+      "peak_vram_delta_mb": 2.0,
+      "ref_score": 0.5257,
+      "references_only": false,
+      "refs": {
+        "anchor_fidelity": 0.5253,
+        "count_recall": 0.5265,
+        "docs_scored": 4,
+        "ref_score": 0.5257,
+        "references_only": false
+      },
+      "run_dir": "results/p4-full",
+      "specialty_scores": {
+        "business": 87.81,
+        "diagrams": 74.93,
+        "finance": 90.27,
+        "math": 70.86,
+        "pictures": 65.18,
+        "science": 86.03
+      },
+      "teds_lite": 0.9186,
+      "text_cer": 0.2048,
+      "version": "2.2.1",
+      "warm_s_per_page": 0.659
+    },
+    {
+      "backend": "ollama:deepseek-ocr:latest",
+      "check_scope": "page",
+      "cold_s_per_page": 2.303,
+      "components": {
+        "check_pass_rate": 0.8385,
+        "reliability": 1.0,
+        "struct_math": 0.4922,
+        "synth_sim": 0.7665,
+        "text_sim": 0.7456,
+        "vlm_judge_norm": 0.8478
+      },
+      "degraded": {
+        "degradation_delta": 0.005,
+        "sim_150dpi": 0.764,
+        "sim_96dpi": 0.769
+      },
+      "device": "",
+      "display": "DeepSeek-OCR (Ollama)",
+      "engine_id": "deepseek-ocr",
+      "eval_id": "p4-full",
+      "fail_empty_rate": 0.0,
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "math_score": 0.9844,
+      "mem_kind": null,
+      "not_run": false,
+      "overall_score": 76.72,
+      "peak_mem_delta_mb": null,
+      "peak_vram_delta_mb": 16844.0,
+      "ref_score": 0.4689,
+      "references_only": false,
+      "refs": {
+        "anchor_fidelity": 0.4208,
+        "count_recall": 0.5814,
+        "docs_scored": 4,
+        "ref_score": 0.4689,
+        "references_only": false
+      },
+      "run_dir": "results/p4-full",
+      "specialty_scores": {
+        "business": 87.61,
+        "diagrams": 66.26,
+        "finance": 67.79,
+        "math": 83.52,
+        "pictures": 66.34,
+        "science": 78.57
+      },
+      "teds_lite": 0.0,
+      "text_cer": 0.3017,
+      "version": "deepseek-ocr:latest",
+      "warm_s_per_page": 1.54
+    },
+    {
+      "backend": "paddleocr-ppstructurev3-cuda",
+      "check_scope": "page",
+      "cold_s_per_page": 4.978,
+      "components": {
+        "check_pass_rate": 0.6308,
+        "reliability": 1.0,
+        "struct_math": 0.8469,
+        "synth_sim": 0.7487,
+        "text_sim": 0.7335,
+        "vlm_judge_norm": 0.5059
+      },
+      "degraded": {
+        "degradation_delta": -0.014,
+        "sim_150dpi": 0.7557,
+        "sim_96dpi": 0.7417
+      },
+      "device": "",
+      "display": "PaddleOCR PP-StructureV3",
+      "engine_id": "paddleocr",
+      "eval_id": "p4-full",
+      "fail_empty_rate": 0.0,
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "math_score": 0.9844,
+      "mem_kind": null,
+      "not_run": false,
+      "overall_score": 70.82,
+      "peak_mem_delta_mb": null,
+      "peak_vram_delta_mb": 29965.0,
+      "ref_score": 0.7448,
+      "references_only": false,
+      "refs": {
+        "anchor_fidelity": 0.761,
+        "count_recall": 0.7069,
+        "docs_scored": 4,
+        "ref_score": 0.7448,
+        "references_only": false
+      },
+      "run_dir": "results/p4-full",
+      "specialty_scores": {
+        "business": 70.32,
+        "diagrams": 48.11,
+        "finance": 72.55,
+        "math": 74.7,
+        "pictures": 58.7,
+        "science": 79.55
+      },
+      "teds_lite": 0.7093,
+      "text_cer": 0.2879,
+      "version": "3.8.0",
+      "warm_s_per_page": 1.161
+    },
+    {
+      "backend": "docling-standard-cuda",
+      "check_scope": "page",
+      "cold_s_per_page": 2.459,
+      "components": {
+        "check_pass_rate": 0.7385,
+        "reliability": 1.0,
+        "struct_math": 0.4106,
+        "synth_sim": 0.7719,
+        "text_sim": 0.8003,
+        "vlm_judge_norm": 0.6257
+      },
+      "degraded": {
+        "degradation_delta": -0.0028,
+        "sim_150dpi": 0.7733,
+        "sim_96dpi": 0.7705
+      },
+      "device": "",
+      "display": "Docling Standard",
+      "engine_id": "docling",
+      "eval_id": "p4-full",
+      "fail_empty_rate": 0.0,
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "math_score": 0.0,
+      "mem_kind": null,
+      "not_run": false,
+      "overall_score": 70.71,
+      "peak_mem_delta_mb": null,
+      "peak_vram_delta_mb": 10925.0,
+      "ref_score": 0.4697,
+      "references_only": false,
+      "refs": {
+        "anchor_fidelity": 0.4486,
+        "count_recall": 0.5189,
+        "docs_scored": 4,
+        "ref_score": 0.4697,
+        "references_only": false
+      },
+      "run_dir": "results/p4-full",
+      "specialty_scores": {
+        "business": 77.15,
+        "diagrams": 58.72,
+        "finance": 80.75,
+        "math": 60.51,
+        "pictures": 62.26,
+        "science": 77.58
+      },
+      "teds_lite": 0.8211,
+      "text_cer": 0.2134,
+      "version": "2.158.0",
+      "warm_s_per_page": 0.569
+    },
+    {
+      "backend": "pymupdf4llm-cpu",
+      "check_scope": "page",
+      "cold_s_per_page": 0.764,
+      "components": {
+        "check_pass_rate": 0.5846,
+        "reliability": 0.5556,
+        "struct_math": 0.4831,
+        "synth_sim": 0.0,
+        "text_sim": 0.8391,
+        "vlm_judge_norm": 0.5872
+      },
+      "degraded": {
+        "degradation_delta": 0.0,
+        "sim_150dpi": 0.0,
+        "sim_96dpi": 0.0
+      },
+      "device": "",
+      "display": "PyMuPDF4LLM (CPU baseline)",
+      "engine_id": "pymupdf4llm",
+      "eval_id": "p4-full",
+      "fail_empty_rate": 0.4444,
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "math_score": 0.0,
+      "mem_kind": null,
+      "not_run": false,
+      "overall_score": 48.94,
+      "peak_mem_delta_mb": null,
+      "peak_vram_delta_mb": 7059.0,
+      "ref_score": null,
+      "references_only": false,
+      "refs": null,
+      "run_dir": "results/p4-full",
+      "specialty_scores": {
+        "business": 51.12,
+        "diagrams": 47.36,
+        "finance": 76.51,
+        "math": 50.73,
+        "pictures": 19.78,
+        "science": 64.29
+      },
+      "teds_lite": 0.9662,
+      "text_cer": 0.1729,
+      "version": "2.2",
+      "warm_s_per_page": 0.567
+    },
+    {
+      "backend": "grobid-references-only",
+      "check_scope": "page",
+      "cold_s_per_page": 0.258,
+      "components": {
+        "check_pass_rate": 0.0,
+        "reliability": 0.6667,
+        "struct_math": 0.0,
+        "synth_sim": null,
+        "text_sim": 0.0655,
+        "vlm_judge_norm": 0.0417
+      },
+      "degraded": null,
+      "device": "",
+      "display": "GROBID (Science Refs)",
+      "engine_id": "grobid",
+      "eval_id": "p4-full",
+      "fail_empty_rate": 0.3333,
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "math_score": null,
+      "mem_kind": null,
+      "not_run": false,
+      "overall_score": null,
+      "peak_mem_delta_mb": null,
+      "peak_vram_delta_mb": 1.0,
+      "ref_score": 0.6773,
+      "references_only": true,
+      "refs": {
+        "anchor_fidelity": 0.5645,
+        "count_recall": 0.9405,
+        "docs_scored": 4,
+        "ref_score": 0.6773,
+        "references_only": true
+      },
+      "run_dir": "results/p4-full",
+      "specialty_scores": {
+        "business": null,
+        "diagrams": null,
+        "finance": null,
+        "math": null,
+        "pictures": null,
+        "science": null
+      },
+      "teds_lite": 0.0,
+      "text_cer": 0.9345,
+      "version": "grobid-http",
+      "warm_s_per_page": 0.124
+    }
+  ],
+  "schema_version": 1,
+  "targets": [
+    {
+      "corpus": {
+        "name": "ocr-bench-v1",
+        "version": "1"
+      },
+      "eval_id": "p4-full",
+      "hardware_target": "firefly-rtx5090",
+      "label": "RTX 5090 32 GB",
+      "notes": "",
+      "run_dir": "results/p4-full"
+    }
+  ]
+}
