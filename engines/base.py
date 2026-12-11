@@ -282,7 +282,9 @@ class RunConfig:
     grobid_url: str = "http://127.0.0.1:8070"
     deepseek_model: Optional[str] = None
     granite_model: Optional[str] = None
+    granite_backend: str = "auto"  # auto | mlx | transformers (resolved inside the docling venv)
     mineru_backend: Optional[str] = None
+    mineru_per_page: bool = False
     include_synthetic: bool = True
     max_docs: Optional[int] = None
     doc_slugs: Optional[List[str]] = None

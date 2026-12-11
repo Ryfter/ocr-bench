@@ -287,3 +287,52 @@ def test_hardware_info_keeps_cuda_fields_and_tolerates_missing_sysctl():
     )
     assert hw["gpu"] == "RTX 5090" and hw["vram_total_mb"] == 32607.0
     assert hw["chip"] is None and hw["total_memory_gb"] is None
+
+
+# ---- granite backend selection ----------------------------------------------
+
+@pytest.mark.parametrize(
+    "requested, plat, machine, mlx_ok, expected",
+    [
+        ("auto", "darwin", "arm64", True, "mlx"),
+        ("auto", "darwin", "arm64", False, "transformers"),
+        ("auto", "darwin", "x86_64", True, "transformers"),
+        ("auto", "linux", "x86_64", True, "transformers"),
+        ("auto", "win32", "AMD64", False, "transformers"),
+        ("transformers", "darwin", "arm64", True, "transformers"),
+        ("mlx", "darwin", "arm64", True, "mlx"),
+    ],
+)
+def test_select_granite_backend(requested, plat, machine, mlx_ok, expected):
+    from runners.granite_docling_runner import select_granite_backend
+
+    assert select_granite_backend(requested, plat, machine, mlx_importable=mlx_ok) == expected
+
+
+@pytest.mark.parametrize("plat, machine, mlx_ok", [("darwin", "arm64", False), ("linux", "x86_64", True)])
+def test_explicit_mlx_fails_loudly_when_unavailable(plat, machine, mlx_ok):
+    from runners.granite_docling_runner import select_granite_backend
+
+    with pytest.raises(ValueError, match="mlx"):
+        select_granite_backend("mlx", plat, machine, mlx_importable=mlx_ok)
+
+
+def test_mlx_repo_mapping():
+    from runners.granite_docling_runner import mlx_repo_for
+
+    assert mlx_repo_for("ibm-granite/granite-docling-v2-2b") == "ibm-granite/granite-docling-v2-2b-mlx"
+    assert mlx_repo_for("ibm-granite/granite-docling-258M") == "ibm-granite/granite-docling-258M-mlx"
+    assert mlx_repo_for("ibm-granite/granite-docling-v2-2b-mlx") == "ibm-granite/granite-docling-v2-2b-mlx"
+    assert mlx_repo_for("org/custom-granite") == "org/custom-granite"
+
+
+def test_granite_backend_flag_reaches_runner(tmp_path):
+    ns = ocr_bench.build_parser().parse_args(["run"])
+    assert ns.granite_backend == "auto"
+    ns = ocr_bench.build_parser().parse_args(["run", "--granite-backend", "mlx"])
+    assert ns.granite_backend == "mlx"
+    for engine_id in ("granite-docling", "granite-docling-258m"):
+        cfg = _cfg(tmp_path, device="mps", granite_backend="transformers")
+        assert _argv_value(_worker_argv(engine_id, cfg), "--backend") == "transformers"
+        assert _argv_value(_runner_argv(engine_id, cfg, tmp_path), "--backend") == "transformers"
+    assert _argv_value(_worker_argv("granite-docling", _cfg(tmp_path)), "--backend") == "auto"

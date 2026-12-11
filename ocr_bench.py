@@ -345,6 +345,8 @@ def _write_results_json(
             "offline": cfg.offline,
             "mineru_backend": _resolved_mineru_backend(engine_results, cfg),
             "granite_model": cfg.granite_model or "ibm-granite/granite-docling-v2-2b",
+            "granite_backend_requested": cfg.granite_backend,
+            "mineru_per_page": cfg.mineru_per_page,
             "deepseek_model": cfg.deepseek_model or "deepseek-ocr:latest",
         },
         "engines": [r.to_dict() if hasattr(r, "to_dict") else r for r in engine_results],
@@ -391,7 +393,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         grobid_url=args.grobid_url,
         deepseek_model=args.deepseek_model,
         granite_model=args.granite_model,
+        granite_backend=args.granite_backend,
         mineru_backend=args.mineru_backend,
+        mineru_per_page=args.mineru_per_page,
         include_synthetic=not args.no_synthetic,
     )
 
@@ -686,7 +690,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--grobid-url", default=os.environ.get("OCR_BENCH_GROBID_URL", "http://127.0.0.1:8070"))
     p_run.add_argument("--deepseek-model", default=None, help="Override Ollama model for deepseek-ocr")
     p_run.add_argument("--granite-model", default=None, help="Override HF model ID for granite-docling")
+    p_run.add_argument(
+        "--granite-backend",
+        default="auto",
+        choices=["auto", "mlx", "transformers"],
+        help="Granite-Docling inference backend (auto: mlx on Apple Silicon when mlx-vlm is installed)",
+    )
     p_run.add_argument("--mineru-backend", default=None, choices=["pipeline", "vlm-transformers"])
+    p_run.add_argument(
+        "--mineru-per-page",
+        action="store_true",
+        help="Run the MinerU CLI once per page so per-page checks apply (slower: models reload per page)",
+    )
     p_run.add_argument("--merge", action="store_true", help="Merge into existing results.json for the same run-id")
     p_run.set_defaults(func=cmd_run)
 
