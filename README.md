@@ -1,3 +1,199 @@
 # ocr-bench
 
-A local benchmark for PDF-to-Markdown and OCR engines.
+`ocr-bench` benchmarks local PDF-to-Markdown and OCR engines on **your own documents**. Each engine runs offline in its own virtual environment. The harness scores what comes out with olmOCR-Bench-style unit checks, text similarity, a table metric (TEDS-lite), math matching, scholarly-reference extraction, and an optional local vision-model judge, then reports quality next to speed and VRAM. The core CLI is torch-free. PDFs never enter git. The first published run compares eight engines on 45 documents (423 pages) on one RTX 5090.
+
+[![tests](https://github.com/Ryfter/ocr-bench/actions/workflows/test.yml/badge.svg)](https://github.com/Ryfter/ocr-bench/actions/workflows/test.yml) · License: [MIT](./LICENSE) · Modeled on [asr-bench](https://github.com/Ryfter/asr-bench)
+
+## Results: `p4-full` (RTX 5090, 45 docs, 423 pages, offline)
+
+Full tables: [`results/p4-full/SCORESHEET.md`](./results/p4-full/SCORESHEET.md). Interpretation and caveats: [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md).
+
+| Rank | Engine | Overall | Checks | Synth OCR | Text sim | Struct/Math | Judge | Fail/Empty |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | Granite-Docling V2 2B | **83.5** | 80.0% | 85.8% | 81.1% | 91.6% | 77.6% | 6.7% |
+| 2 | MinerU 2.5 (`vlm-transformers`) | **83.0** | 82.3%\* | 82.9% | 82.0% | 90.8% | 67.3% | 0.0% |
+| 3 | Marker (Surya) | **80.2** | 84.6% | 84.4% | 81.0% | 63.4% | 70.4% | 0.0% |
+| 4 | DeepSeek-OCR (Ollama) | **76.7** | 83.9% | 76.6% | 74.6% | 49.2% | 84.8% | 0.0% |
+| 5 | PaddleOCR PP-StructureV3 | **70.8** | 63.1% | 74.9% | 73.4% | 84.7% | 50.6% | 0.0% |
+| 6 | Docling standard | **70.7** | 73.9% | 77.2% | 80.0% | 41.1% | 62.6% | 0.0% |
+| 7 | PyMuPDF4LLM (CPU baseline) | **48.9** | 58.5% | 0.0% | 83.9% | 48.3% | 58.7% | 44.4% |
+| — | GROBID | references only | | | | | | 33.3% |
+
+\* MinerU wrote no per-page output, so its checks are scored against the whole document. Scoring every engine that way gives MinerU 83.0, Granite 82.7, Marker 81.9. Treat the top three as tied on quality and choose by cost.
+
+### Winner per specialty
+
+| Specialty | Winner | Score | Runner-up |
+|---|---|---:|---|
+| Math | Granite-Docling | 90.8 | MinerU 87.0 |
+| Finance (tables) | Granite-Docling | 92.7 | MinerU 90.8 |
+| Science (full document) | MinerU 2.5\* | 87.2 | Marker 86.0 |
+| Business | Granite-Docling | 89.5 | Marker 87.8 |
+| Diagrams | Granite-Docling | 81.1 | Marker 74.9 |
+| Pictures / image cheat sheets | MinerU 2.5\* | 68.8 | DeepSeek-OCR 66.3 |
+| Degraded synthetic stress set (150 + 96 DPI) | Granite-Docling | 85.8% sim | Marker 84.4% |
+| Scholarly references (`science`) | MinerU 2.5 | 86.6% | PaddleOCR 74.5%, GROBID 67.7% |
+
+### Speed and VRAM
+
+| Engine | Warm median s/page | End-to-end s/page† | Cold s/page | Peak VRAM Δ |
+|---|---:|---:|---:|---:|
+| Docling standard | 0.57 | 0.52 | 2.46 | +10925 MB |
+| PyMuPDF4LLM | 0.57 | 0.62 | 0.76 | +7059 MB‡ |
+| Marker | 0.66 | 0.77 | 1.64 | not measured‡ |
+| PaddleOCR PP-StructureV3 | 1.16 | 1.52 | 4.98 | +29965 MB |
+| DeepSeek-OCR | 1.54 | 1.64 | 2.30 | +16844 MB |
+| MinerU 2.5 | — (reloads per doc) | 2.90 | 4.18 | +11170 MB |
+| Granite-Docling V2 2B | 9.42 | 13.05 | 10.51 | +29455 MB |
+| GROBID (6 science docs) | 0.12 | 0.14 | 0.26 | +1 MB |
+
+† `total_wall_sec / total_pages` from `scores.json`, failures included (Granite's figure includes two 900 s timeouts). ‡ The VRAM sampler watches the whole card. PyMuPDF4LLM is CPU-only, so its delta comes from other activity on the card. Marker's +2 MB is the idle band, not a working set.
+
+### Which engine should I use?
+
+- **Best quality and you have the GPU:** Granite-Docling V2 2B, or MinerU 2.5 at about a third of the time and VRAM (confirm MinerU per page first, see caveats).
+- **Fast and nearly as good:** Marker. 80.2 overall at 0.66 s/page, and the best unit-check rate.
+- **Fastest GPU pipeline, tables but no math:** Docling standard. 0.57 s/page, zero failures, TEDS-lite 82.1%, math 0%.
+- **Image-only cheat sheets and infographics:** MinerU 2.5 or DeepSeek-OCR, but nothing scores above 69, so check the output by eye.
+- **Bibliographies from papers:** MinerU 2.5 (86.6%). GROBID's counts are as good, but its author-year anchors are worse.
+- **Born-digital PDFs on a CPU:** PyMuPDF4LLM. It reads the text layer and returns nothing on scans.
+
+## Quickstart
+
+Requires Python 3.10+. The core install pulls only `pymupdf` and `rapidfuzz`.
+
+```bash
+git clone https://github.com/Ryfter/ocr-bench && cd ocr-bench
+python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+
+pytest -q                    # unit tests, no GPU or engine venvs needed
+ocr-bench --version
+ocr-bench list-engines
+```
+
+Each engine needs its own venv at `<venvs>/<engine-id>/` (`bin/python` or `Scripts\python.exe`). On Windows, `scripts/setup_venvs.ps1` builds them and keeps every package and model cache inside one temp root:
+
+```powershell
+.\scripts\setup_venvs.ps1 -TempRoot $env:OCR_BENCH_TMP -Engines core,pymupdf4llm,docling,marker,mineru,paddleocr -CudaIndex cu128
+```
+
+On Linux or macOS, the minimal equivalent for one engine is:
+
+```bash
+uv venv "$OCR_BENCH_TMP/venvs/pymupdf4llm" && uv pip install --python "$OCR_BENCH_TMP/venvs/pymupdf4llm/bin/python" pymupdf pymupdf4llm
+```
+
+Run, score, report. Paths come from flags or `OCR_BENCH_CORPUS`, `OCR_BENCH_RESULTS`, `OCR_BENCH_VENVS`, `OCR_BENCH_TMP`:
+
+```bash
+# Convert. Offline by default. Add --online only for a first run that must download weights.
+ocr-bench run --corpus "$OCR_BENCH_CORPUS" --results ./results --tmp "$OCR_BENCH_TMP" \
+  --engines pymupdf4llm,docling --run-id demo
+
+# Score. Add --judge for the local Ollama vision judge (gemma4:26b).
+ocr-bench score --run ./results/demo --corpus "$OCR_BENCH_CORPUS"
+
+# Render the scoresheet (stdout and file)
+ocr-bench report --run ./results/demo --out ./results/demo/SCORESHEET.md
+```
+
+Useful flags: `--docs math-01,fin-02` (subset), `--merge` (add or replace one engine in an existing `results.json`), `--judge-from <scores.json>` (rescore without new judge calls), `--check-scope document` (score every engine on the whole document).
+
+Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. Only `scores.json` and `SCORESHEET.md` are committed.
+
+## Add an engine
+
+An engine is one adapter, one runner, and one registry row. The core never imports the engine's libraries.
+
+**1. Adapter:** `engines/myengine.py`
+
+```python
+from engines.base import Engine
+
+
+class MyEngine(Engine):
+    name = "myengine"
+    venv_name = "myengine"              # resolved as <venvs>/myengine/{bin/python,Scripts/python.exe}
+    runner_script = "myengine_runner.py"
+    # reloads_per_doc = True            # set if the engine is a per-document CLI (no warm timing)
+    # def supports_doc(self, doc): ...  # restrict scope, as GROBID does for science docs
+```
+
+**2. Runner:** `runners/myengine_runner.py` runs inside the engine's venv. `run_worker_or_oneshot` handles the worker loop and keeps library chatter off stdout, so the harness gets exactly one JSON object per document.
+
+```python
+import argparse, sys, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from runners._common import configure_utf8, run_worker_or_oneshot, write_markdown
+
+
+def main() -> None:
+    configure_utf8()
+    ap = argparse.ArgumentParser()
+    for flag in ("--pdf", "--out", "--device"):
+        ap.add_argument(flag, default=None)
+    ap.add_argument("--worker", action="store_true")
+    ap.add_argument("--timeout", type=int, default=None)
+    args = ap.parse_args()
+    model = {}
+
+    def convert_one(pdf_path, out_path, timeout_sec):
+        t0 = time.perf_counter()
+        if not model:
+            import myengine                   # heavy import happens once, inside the venv
+            model["m"] = myengine.load(device=args.device)
+        pages = model["m"].convert(pdf_path)  # list of per-page Markdown strings
+        chars = write_markdown(out_path, "\n\n".join(pages), pages=pages)  # pages= enables per-page checks
+        return {"ok": True, "pages": len(pages), "chars": chars,
+                "elapsed_sec": round(time.perf_counter() - t0, 3),
+                "version": getattr(myengine, "__version__", ""), "backend": "myengine", "metadata": {}}
+
+    run_worker_or_oneshot(args, convert_one)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+**3. Registry:** add `"myengine": MyEngine()` to `ENGINES` in `engines/__init__.py`, and a row to `CONTENDERS` in `ocr_bench.py`:
+
+```python
+"myengine": {"id": "myengine", "engine": "myengine", "display": "My Engine",
+             "backend": "myengine", "notes": "What it is and what it is for."},
+```
+
+**4. Test:** add a unit test in `tests/test_ocr_bench.py` for anything engine-specific the adapter decides (argv it builds, docs it skips, how it parses output). Then provision `<venvs>/myengine`, download weights once with `--online`, and run with `--engines myengine --merge` to add it to an existing run.
+
+Pass `pages=` to `write_markdown` whenever the engine can attribute text to pages. Without it, checks fall back to whole-document scope and the scoresheet says so.
+
+## Corpus policy
+
+- **PDFs are never committed.** `.gitignore` blocks `*.pdf`, `*.gt.txt`, `corpus/`, and raw outputs.
+- **What is in git:** [`corpus-manifest.json`](./corpus-manifest.json), with anonymous slugs (`math-01`, `pic-07`, `synth-fina-96dpi`), specialty, page range, text-layer flags, byte size, and **SHA-256** for each PDF. Also `checks/<slug>.jsonl`, unit checks whose strings are at most 200 characters.
+- **Checks precedence.** When a repo `checks/<slug>.jsonl` exists, it is used instead of the same slug in your corpus's `checks/` folder. To score against your own checks, pass `ocr-bench score --checks-dir <dir>`.
+- **Bring your own corpus.** Point `--corpus` at a folder holding `corpus-manifest.json` plus the PDFs at each entry's `pdf_relpath`. Verify your copy against the manifest hashes before comparing numbers with `p4-full`. The `p4-full` documents themselves are not redistributed. Composition and the synthetic recipe are in [`docs/CORPUS.md`](./docs/CORPUS.md).
+
+## Known caveats
+
+- **Granite-Docling** hit the 900 s cap on `pic-03` and `pic-05` (12-page cheat sheets) and crashed twice on `pic-08` (`RuntimeError: Pipeline VlmPipeline failed`). All three score as failed.
+- **GROBID** returned an empty TEI body for `sci-05` and HTTP 500 for `sci-06`, twice each. It is scored on 4 of 6 science documents.
+- **Marker VRAM** was not captured: +2 MB delta, 2422 MB raw peak, which is the idle band.
+- **MinerU** in `p4-full` wrote no per-page output, so its unit checks are document-scoped. That flaw first made it look like a 50.8-point engine with an 8.5% check rate. The root cause and the rescore are in [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md#the-mineru-finding). A page-scoped MinerU number needs one reconversion.
+- **PaddleOCR on RTX 50-series** needs PaddlePaddle's CUDA 12.9 wheel. PyPI `paddlepaddle-gpu` 2.6.2 does not run there. `setup_venvs.ps1` picks the wheel automatically.
+- **One machine, one run, a private 45-document corpus.** Expect your documents to rank engines differently. That is the reason to run this harness yourself.
+
+## Documentation
+
+- [docs/METHODOLOGY.md](./docs/METHODOLOGY.md): formulas, weights, specialty overrides, check types, judge rubric
+- [docs/RECOMMENDATION.md](./docs/RECOMMENDATION.md): what the `p4-full` numbers mean, caveats, reproduce commands
+- [docs/CORPUS.md](./docs/CORPUS.md): corpus composition and synthetic stress recipe
+- [docs/N8N-WEBHOOK.md](./docs/N8N-WEBHOOK.md): the stable `results.json` / `scores.json` contract
+- [SPEC.md](./SPEC.md): architecture and acceptance checks
+- [AGENTS.md](./AGENTS.md): guide for maintainers and coding agents
+
+## License
+
+MIT. See [LICENSE](./LICENSE). Engine libraries and model weights keep their own licenses. Check them before you redistribute outputs.
