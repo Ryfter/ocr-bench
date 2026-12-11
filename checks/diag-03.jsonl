@@ -1,0 +1,4 @@
+{"id": "diag-03-p6-present-1", "type": "present", "page": 6, "text": "Introduction to Agents and Agent architectures", "source": "text-layer"}
+{"id": "diag-03-p6-present-2", "type": "present", "page": 6, "text": "We're now seeing a paradigm shift, moving from AI that just predicts or creates content to a", "source": "text-layer"}
+{"id": "diag-03-p6-order-1", "type": "order", "page": 6, "before": "Introduction to Agents and Agent architectures", "after": "combines a Language Model's (LM) ability to reason with the practical ability to act, allo", "source": "text-layer"}
+{"id": "diag-03-p6-absent-1", "type": "absent", "page": 6, "text": "Table of contents", "source": "text-layer"}

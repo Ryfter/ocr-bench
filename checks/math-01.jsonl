@@ -1,0 +1,4 @@
+{"id": "math-01-p2-present-1", "type": "present", "page": 2, "text": "Recurrent neural networks, long short-term memory [13] and gated recurrent [7] neural networks in particular, have been ", "source": "text-layer"}
+{"id": "math-01-p2-present-2", "type": "present", "page": 2, "text": "The goal of reducing sequential computation also forms the foundation of the Extended Neural GPU [16], ByteNet [18] and ", "source": "text-layer"}
+{"id": "math-01-p2-order-1", "type": "order", "page": 2, "before": "Recurrent neural networks, long short-term memory [13] and gated recurrent [7] neural netw", "after": "Most competitive neural sequence transduction models have an encoder-decoder structure [5,", "source": "text-layer"}
+{"id": "math-01-p4-math-1", "type": "math", "page": 4, "latex": "\\mathrm{Attention}(Q, K, V) = \\mathrm{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V", "source": "text-layer"}

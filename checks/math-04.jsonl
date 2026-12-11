@@ -1,0 +1,3 @@
+{"id": "math-04-p3-present-1", "type": "present", "page": 3, "text": "Recent frontier-model development illustrates several forms of scaling in the improvement pipeline. Kimi K3 and Qwen3.8-", "source": "text-layer"}
+{"id": "math-04-p3-present-2", "type": "present", "page": 3, "text": "• Development challenge 2: Scaling feedback and learning environments. Synthetic data and reinforcement learning automat", "source": "text-layer"}
+{"id": "math-04-p3-order-1", "type": "order", "page": 3, "before": "Recent frontier-model development illustrates several forms of scaling in the improvement", "after": "The burdens arise because model improvement remains a sequence of costly, externally coord", "source": "text-layer"}

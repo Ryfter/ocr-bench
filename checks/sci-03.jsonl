@@ -1,0 +1,4 @@
+{"id": "sci-03-p2-present-1", "type": "present", "page": 2, "text": "Despite the growing environmental footprint of large-scale model deployment, a standard method to quantify the cost of i", "source": "text-layer"}
+{"id": "sci-03-p2-present-2", "type": "present", "page": 2, "text": "The environmental impact of AI systems has garnered increasing attention in recent years, with a growing body of work at", "source": "text-layer"}
+{"id": "sci-03-p2-order-1", "type": "order", "page": 2, "before": "Despite the growing environmental footprint of large-scale model deployment, a standard me", "after": "Regarding inference, Husom et al. [18] (MELODI) measure real-time energy consumption of GP", "source": "text-layer"}
+{"id": "sci-03-p4-table-cell-1", "type": "table_cell", "page": 4, "header_or_row": "GPT-4.1", "cell": "10.20", "source": "text-layer"}

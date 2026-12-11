@@ -1,0 +1,4 @@
+{"id": "sci-01-p6-present-1", "type": "present", "page": 6, "text": "Replicability is crucial in the production of knowledge as it allows for the verification and validation", "source": "text-layer"}
+{"id": "sci-01-p6-present-2", "type": "present", "page": 6, "text": "aging BERT-based models have demonstrated robustness in evaluating text generation tasks, including summarization and tr", "source": "text-layer"}
+{"id": "sci-01-p6-order-1", "type": "order", "page": 6, "before": "Replicability is crucial in the production of knowledge as it allows for the verification", "after": "Below is a summary of the advantages and limitations of the BERTScore and LLM-based metrics.", "source": "text-layer"}
+{"id": "sci-01-p6-absent-1", "type": "absent", "page": 6, "text": "Lucile Favero et al. CEUR Workshop Proceedings", "source": "text-layer"}

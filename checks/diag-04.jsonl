@@ -1,0 +1,3 @@
+{"id": "diag-04-p4-present-1", "type": "present", "page": 4, "text": "Managing Memory for AI Agents by Benjamin Labaschin, Jim Allen Wallace, Andrew Brookins, and Manvinder Singh", "source": "text-layer"}
+{"id": "diag-04-p4-present-2", "type": "present", "page": 4, "text": "Cover Designer: Susan Thompson Cover Illustrator: Ellie Volckhausen Interior Designer: David Futato Interior Illustrator", "source": "text-layer"}
+{"id": "diag-04-p4-order-1", "type": "order", "page": 4, "before": "Managing Memory for AI Agents by Benjamin Labaschin, Jim Allen Wallace, Andrew Brookins, a", "after": "This work is part of a collaboration between O’Reilly and Redis. See our statement of edit", "source": "text-layer"}

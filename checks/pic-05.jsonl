@@ -1,0 +1,4 @@
+{"id": "pic-05-p2-present-1", "type": "present", "page": 2, "text": "You Stand at the Edge of a New World", "source": "vlm-proposed"}
+{"id": "pic-05-p2-present-2", "type": "present", "page": 2, "text": "The world of work is being forged anew by artificial intelligence.", "source": "vlm-proposed"}
+{"id": "pic-05-p2-order-3", "type": "order", "page": 2, "before": "You Stand at the Edge of a New World", "after": "The challenge is not to fear the dragon, but to understand it.", "source": "vlm-proposed"}
+{"id": "pic-05-p2-present-4", "type": "present", "page": 2, "text": "The \"dragon\" you face isn't AI, but the cloud of uncertainty it creates.", "source": "vlm-proposed"}

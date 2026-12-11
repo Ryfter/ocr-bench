@@ -1,0 +1,4 @@
+{"id": "fin-04-p5-present-1", "type": "present", "page": 5, "text": "6. Global AI optimism is rising—but deep regional divides remain. In countries like China (83%), Indonesia (80%),", "source": "text-layer"}
+{"id": "fin-04-p5-present-2", "type": "present", "page": 5, "text": "mentions of AI rose 21.3% across 75 countries since 2023, marking a ninefold increase since 2016. Alongside growing atte", "source": "text-layer"}
+{"id": "fin-04-p5-order-1", "type": "order", "page": 5, "before": "6. Global AI optimism is rising—but deep regional divides remain. In countries like China", "after": "two are now separated by just 0.7%. The frontier is increasingly competitive—and increasin", "source": "text-layer"}
+{"id": "fin-04-p5-absent-1", "type": "absent", "page": 5, "text": "Artificial Intelligence Index Report 2025", "source": "text-layer"}

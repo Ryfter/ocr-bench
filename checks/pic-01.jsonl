@@ -1,0 +1,4 @@
+{"id": "pic-01-p2-present-1", "type": "present", "page": 2, "text": "Medium: Judgment calls", "source": "vlm-proposed"}
+{"id": "pic-01-p2-present-2", "type": "present", "page": 2, "text": "one notch on one dial. Not both.", "source": "vlm-proposed"}
+{"id": "pic-01-p2-order-3", "type": "order", "page": 2, "before": "Medium: Judgment calls", "after": "Same ladder in every AI app.", "source": "vlm-proposed"}
+{"id": "pic-01-p2-present-4", "type": "present", "page": 2, "text": "Both dials use up your plan's limit faster.", "source": "vlm-proposed"}

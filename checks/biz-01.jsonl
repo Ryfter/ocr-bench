@@ -1,0 +1,4 @@
+{"id": "biz-01-p3-present-1", "type": "present", "page": 3, "text": "AI is creating a two track labour market. That is a key finding from our analysis of over one billion online job adverti", "source": "text-layer"}
+{"id": "biz-01-p3-present-2", "type": "present", "page": 3, "text": "As work changes rapidly, skill needs change rapidly too - with employers increasingly focused on attributes that are dis", "source": "text-layer"}
+{"id": "biz-01-p3-order-1", "type": "order", "page": 3, "before": "AI is creating a two track labour market. That is a key finding from our analysis of over", "after": "There is a clear lesson from this year’s AI Jobs Barometer for both business leaders and w", "source": "text-layer"}
+{"id": "biz-01-p3-absent-1", "type": "absent", "page": 3, "text": "PwC’s 2026 Global AI Jobs Barometer", "source": "text-layer"}
