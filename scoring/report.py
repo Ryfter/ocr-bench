@@ -12,6 +12,7 @@ Implements exact weights and tables specified in docs/METHODOLOGY.md:
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -93,7 +94,9 @@ def _fmt_num(val: Optional[float], decimals: int = 2, suffix: str = "") -> str:
 
 def format_total_wall_sec(sec: Optional[float]) -> str:
     """Human-readable end-to-end wall time for a full engine run (failures included)."""
-    if sec is None or not isinstance(sec, (int, float)) or sec < 0:
+    if sec is None or not isinstance(sec, (int, float)):
+        return "—"
+    if not math.isfinite(sec) or sec < 0:
         return "—"
     total = int(round(float(sec)))
     if total >= 3600:
@@ -237,7 +240,7 @@ def aggregate_scores(
             "speed_vram": {
                 "attempted_docs": attempted_docs,
                 "total_pages": summary.get("total_pages", 0),
-                "total_wall_sec": summary.get("total_wall_sec", 0.0),
+                "total_wall_sec": summary.get("total_wall_sec"),
                 "cold_sec": summary.get("cold_sec"),
                 "cold_s_per_page": summary.get("cold_s_per_page"),
                 "warm_median_s_per_page": summary.get("warm_median_s_per_page"),

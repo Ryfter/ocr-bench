@@ -264,7 +264,7 @@ Engine rollups average/similarity-pool across all real docs; suppose for this en
 
 Active weights (all six present): sum $w = 1.00$.
 
-$$\text{Overall} = 100 \times (0.35×0.80 + 0.20×0.85 + 0.15×0.88 + 0.15×0.76 + 0.10×0.62 + 0.05×0.95) \approx 80.0$$
+$$\text{Overall} = 100 \times (0.35×0.80 + 0.20×0.85 + 0.15×0.88 + 0.15×0.76 + 0.10×0.62 + 0.05×0.95) = 80.55$$
 
 If `--judge` had not been run, `vlm_judge_norm` would drop out and the divisor becomes **0.90**, reweighting the five remaining components proportionally.
 

@@ -665,11 +665,48 @@ def test_mineru_runner_splits_nested_content_list(tmp_path):
 def test_format_total_wall_sec():
     assert format_total_wall_sec(None) == "—"
     assert format_total_wall_sec(-1) == "—"
+    assert format_total_wall_sec(float("nan")) == "—"
+    assert format_total_wall_sec(float("inf")) == "—"
+    assert format_total_wall_sec(float("-inf")) == "—"
+    assert format_total_wall_sec(0) == "0s"
     assert format_total_wall_sec(45) == "45s"
     assert format_total_wall_sec(106.472) == "1m 46s"
     assert format_total_wall_sec(706.982) == "11m 47s"
     assert format_total_wall_sec(9732.26) == "2h 42m"
     assert format_total_wall_sec(3600) == "1h"
+
+
+def test_aggregate_scores_missing_total_wall_sec():
+    run_results = {
+        "run_id": "legacy",
+        "engines": [{
+            "engine_id": "e1",
+            "display": "Engine",
+            "backend": "b",
+            "summary": {
+                "attempted_docs": 1,
+                "total_pages": 3,
+                "fail_empty_rate": 0.0,
+            },
+        }],
+    }
+    doc_scores = {
+        "e1": [{
+            "slug": "d1",
+            "specialty": "math",
+            "is_synthetic": False,
+            "skipped": False,
+            "failed_or_empty": False,
+            "check_total": 1,
+            "check_passed": 1,
+            "check_pass_rate": 1.0,
+            "text_sim": 0.9,
+        }],
+    }
+    scores = aggregate_scores(run_results, doc_scores)
+    sv = scores["leaderboard"][0]["speed_vram"]
+    assert sv["total_wall_sec"] is None
+    assert "0s" not in render_markdown_report(scores).split("## 2.")[0]
 
 
 def test_report_renders_total_wall_columns():
