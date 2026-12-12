@@ -158,9 +158,9 @@ install_paddleocr() {
   local py; py=$(venv_python paddleocr)
   ensure_venv paddleocr || return 1
   if [ "$OS_NAME" = "Darwin" ] || [ "$CUDA_INDEX" = "cpu" ]; then
-    run uv pip install --python "$py" paddlepaddle paddleocr pymupdf || return 1
+    run uv pip install --python "$py" paddlepaddle "paddleocr[doc-parser]" pymupdf || return 1
   else
-    run uv pip install --python "$py" paddlepaddle-gpu paddleocr pymupdf || return 1
+    run uv pip install --python "$py" paddlepaddle-gpu "paddleocr[doc-parser]" pymupdf || return 1
   fi
   check_import "$py" "import paddle, paddleocr; print('paddleocr_ok')"
 }

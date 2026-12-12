@@ -1,28 +1,12 @@
 # Blockers: `apple-m4-24gb`
 
-These are the engines the Apple M4 bake-off chain marked as blocked or as failed twice. Each engine got two tries. A try is an online warmup on one document, then a timed offline run over all 45. Error lines are quoted exactly from the run logs, with local paths replaced by `<path>`.
+These are the engines the Apple M4 bake-off chain marked as blocked or as failed twice, plus environment gaps that still block a full eight-engine comparison. Each scored engine got two tries unless noted. A try is an online warmup on one document, then a timed offline run over all 45. Error lines are quoted exactly from the run logs, with local paths replaced by `<path>`.
 
-## Not installed (5 engines)
+## PaddleOCR: missing `paddlex[ocr]` on fresh venv setup (fixed in-repo)
 
-The chain ran `scripts/setup_venvs.sh` without `--engines`. The script's documented default is `core,pymupdf4llm`, so only those two venvs were built (`setup core: ok`, `setup pymupdf4llm: ok`, exit 0). Each engine below failed the same way on both tries, before converting anything. These were not engine failures on Apple Silicon. The engines have not been tried on the M4.
+`PP-StructureV3` needs PaddleX OCR extras (`paddlex[ocr]`), which `paddleocr[doc-parser]` pulls in. An earlier `scripts/setup_venvs.sh` installed bare `paddleocr` without those extras. The first timed `paddleocr` attempt then failed silently with 0.0% scores and empty output before the dependency was installed manually. **`scripts/setup_venvs.sh` now installs `paddleocr[doc-parser]`** so new paddle venvs get `paddlex[ocr]` and PP-StructureV3 works out of the box.
 
-| Engine | Exact error (both tries) |
-|---|---|
-| `docling` | `[Docling Standard] unavailable: venv 'docling' not found under venvs dir` |
-| `granite-docling` | `[Granite-Docling V2 2B] unavailable: venv 'docling' not found under venvs dir` |
-| `marker` | `[Marker (Surya)] unavailable: venv 'marker' not found under venvs dir` |
-| `mineru` | `[MinerU 2.5] unavailable: venv 'mineru' not found under venvs dir` |
-| `paddleocr` | `[PaddleOCR PP-StructureV3] unavailable: venv 'paddleocr' not found under venvs dir` |
-
-Each try then wrote `Wrote run results -> <path>/results.json` with the engine recorded as `not_run` and 0 documents attempted.
-
-**Unblock:**
-
-```bash
-bash scripts/setup_venvs.sh --engines docling,marker,mineru,paddleocr
-```
-
-Then warm each cache once with `--online` and rerun the bake-off. Granite-Docling shares the `docling` venv. On Apple Silicon, setup also installs `mlx-vlm` there (`--granite-backend auto` picks MLX).
+The scored M4 run still shows **4.4% fail/empty** on `pic-06` and `pic-08` after the dependency fix — that is engine output, not a missing venv.
 
 ## Not run: `grobid`
 
@@ -30,7 +14,7 @@ Then warm each cache once with `--online` and rerun the bake-off. Granite-Doclin
 Not run: no Java runtime on this Mac (java -version: 'Unable to locate a Java Runtime'), no Docker, no GROBID service on :8070.
 ```
 
-GROBID needs a running GROBID service. Install a JDK or Docker, start the service on port 8070, and rerun `--engines grobid`. GROBID is scored only on `science` references, so its absence does not affect the general leaderboard.
+GROBID needs a running GROBID service. Install a JDK or Docker, start the service on port 8070, and rerun `--engines grobid`. GROBID is scored only on `science` references, so its absence does not affect the general leaderboard for the seven engines that ran. On `rtx-5090-32gb`, GROBID's reference score is **67.7%** (see [`results/combined/SCORESHEET.md`](../combined/SCORESHEET.md)).
 
 ## False positives: `pymupdf4llm` and `deepseek-ocr`
 

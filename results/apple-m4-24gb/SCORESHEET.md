@@ -401,3 +401,91 @@
 | `paddleocr` | `synth-busi-96dpi` | `business` | ok | 82.8% | — | — | — | — | — |
 | `paddleocr` | `synth-diag-150dpi` | `diagrams` | ok | 61.5% | — | — | — | — | — |
 | `paddleocr` | `synth-diag-96dpi` | `diagrams` | ok | 62.2% | — | — | — | — | — |
+
+## 8. RTX 5090 (32 GB) vs Apple M4 (24 GB unified)
+
+This section is written by hand. `report` does not generate it, so re-rendering the sheet drops it. RTX 5090 figures come from [`results/combined/leaderboard.json`](../combined/leaderboard.json) and [`results/combined/SCORESHEET.md`](../combined/SCORESHEET.md) (`rtx-5090-32gb`, run `p4-full`). Apple M4 figures come from the tables above (`apple-m4-24gb`). The corpus and checks are the same (45 documents, 423 pages), and so are the weights.
+
+**Where the judge ran.** Conversion ran on the M4. The VLM judge (`gemma4:26b`, temperature 0, seed 42) ran on the RTX 5090 box's Ollama, reached over the network. It is the same model and settings as `p4-full`, where the judge ran on that same box. Judge scores are therefore comparable between targets. Judge time is not in any speed figure. `scores.json` records this as `judge.endpoint: "remote-ollama"`.
+
+**Seven of eight engines ran on the M4.** Docling, Granite-Docling, Marker, MinerU, PaddleOCR, PyMuPDF4LLM, and DeepSeek-OCR are scored above. **GROBID was not run** on the Mac (no Java runtime, no Docker, no GROBID service on :8070). Its `rtx-5090-32gb` reference score is **67.7%**. See [`BLOCKERS.md`](./BLOCKERS.md) for PaddleOCR's setup dependency (`paddleocr[doc-parser]` → `paddlex[ocr]`) and the chain's historical false positives.
+
+### Overall, speed, memory, failures
+
+| Engine | Overall 5090 | Overall M4 | Warm s/p 5090 | Warm s/p M4 | M4 / 5090 speed | Peak VRAM Δ 5090 | Peak RSS Δ M4 | Fail/Empty 5090 | Fail/Empty M4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Granite-Docling V2 2B | 83.5 | **87.5** | 9.42 | 22.81 | 2.4× slower | +29455 MB | +5499 MB | 6.7% | 0.0% |
+| MinerU 2.5 | **83.0** | 81.5 | — | — | — | +11170 MB | +5482 MB | 0.0% | 0.0% |
+| Marker (Surya) | 80.2 | 78.7 | 0.66 | **0.26** | **2.5× faster** | +2 MB | +2459 MB | 0.0% | 0.0% |
+| DeepSeek-OCR (Ollama) | 76.7 | 76.8 | 1.54 | 13.28 | 8.6× slower | +16844 MB | +3159 MB ¹ | 0.0% | 0.0% |
+| PaddleOCR PP-StructureV3 | 70.8 | 69.2 | 1.16 | 26.63 | 23× slower | +29965 MB | +18608 MB | 0.0% | **4.4%** ² |
+| Docling Standard | 70.7 | 70.5 | 0.57 | 2.57 | 4.5× slower | +10925 MB | +6214 MB | 0.0% | 0.0% |
+| PyMuPDF4LLM | 48.9 | **71.7** ³ | 0.57 | **0.39** | 1.5× faster | +7059 MB ⁴ | +2336 MB | 44.4% | 0.0% |
+| GROBID (references only) | — | not run | 0.12 | — | — | +1 MB | — | 33.3% of 6 | not run |
+
+Warm speed ratios use median warm seconds per page where both targets have a value. MinerU reloads models per document on both targets, so no warm median is reported.
+
+**Memory is not comparable 1:1.** The 5090 column is a CUDA VRAM delta over the idle card. The M4 column is the peak resident memory (RSS) of the runner's process tree on unified memory, plus the Ollama server's growth for DeepSeek-OCR. RSS can miss driver-held Metal buffers (`docs/METHODOLOGY.md` §4.8).
+
+1. **The DeepSeek-OCR M4 figure excludes the model weights.** The warmup pass had already loaded the model into Ollama before the timed run took its baseline, so the delta is working growth only. Ollama lists `deepseek-ocr:latest` at about 6.7 GB. Budget about 6.7 GB resident plus up to about 3 GB of growth. The 5090's +16844 MB includes the model load.
+2. **PaddleOCR on the M4** returned fail/empty on **`pic-06`** and **`pic-08`** (4.4% corpus-wide). It runs on CPU (`paddleocr-ppstructurev3-cpu`), with a warm median of **26.63 s/p** and a peak RSS of **+18608 MB** — far heavier than the 5090 CUDA run (+29965 MB VRAM but **1.16 s/p** warm).
+3. **The PyMuPDF4LLM M4 score is not the same baseline as the 5090's.** PyMuPDF4LLM 2.2 defaults to `use_ocr=True` and calls Tesseract when it finds one. The M4 has Tesseract installed. The 5090 run evidently did not (synthetic similarity 0%, 20 of 45 documents empty). On the M4 it OCR'd the image-only pages: synthetic similarity 67.5% and no empty output. The 22.8-point overall gain (48.9 to 71.7) comes from Tesseract, not from the hardware. The same pymupdf4llm version (2.2) ran on both.
+4. PyMuPDF4LLM does not use the GPU. Its 5090 VRAM delta is other activity on the card, not the engine.
+
+**Granite-Docling quality flipped with the backend.** M4 uses MLX (`docling-vlm-mlx`, **87.5** overall, 0% fail/empty). The 5090 CUDA/transformers run scored **83.5** with **6.7%** fail/empty (three image cheat sheets: timeouts and `VlmPipeline` crashes).
+
+### Specialty winners
+
+| Specialty | Winner `rtx-5090-32gb` | Winner `apple-m4-24gb` |
+|---|---|---|
+| `math` | Granite-Docling (90.8) | Granite-Docling (90.8) |
+| `finance` | Granite-Docling (92.7) | **PyMuPDF4LLM (93.9)** |
+| `science` | MinerU 2.5 (87.2) | **MinerU 2.5 (88.6)** |
+| `business` | Granite-Docling (89.5) | Granite-Docling (89.5) |
+| `diagrams` | Granite-Docling (81.1) | Granite-Docling (81.3) |
+| `pictures` | MinerU 2.5 (68.8) | **Granite-Docling (75.5)** |
+
+Per-engine specialty scores (0–100) on both targets:
+
+| Specialty | Granite 5090 / M4 | MinerU 5090 / M4 | Marker 5090 / M4 | DeepSeek 5090 / M4 | PyMuPDF 5090 / M4 | Docling 5090 / M4 | Paddle 5090 / M4 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `math` | 90.8 / 90.8 | 87.0 / 86.5 | 70.9 / 66.7 | 83.5 / 83.5 | 50.7 / 64.3 | 60.5 / 60.0 | 74.7 / 74.8 |
+| `finance` | 92.7 / 92.7 | 90.8 / 89.6 | 90.3 / 90.8 | 67.8 / 67.8 | 76.5 / **93.9** | 80.8 / 80.8 | 72.5 / 72.4 |
+| `science` | 81.0 / 80.9 | **87.2** / **88.6** | 86.0 / 86.1 | 78.6 / 78.6 | 64.3 / 87.4 | 77.6 / 77.1 | 79.5 / 79.2 |
+| `business` | 89.5 / 89.5 | 84.1 / 83.9 | 87.8 / 87.8 | 87.6 / 87.3 | 51.1 / 68.6 | 77.2 / 77.2 | 70.3 / 70.3 |
+| `diagrams` | 81.1 / 81.3 | 67.4 / 66.6 | 74.9 / 71.0 | 66.3 / 66.6 | 47.4 / 63.3 | 58.7 / 58.7 | 48.1 / 47.6 |
+| `pictures` | 47.8 / **75.5** | **68.8** / 60.1 | 65.2 / 65.5 | 66.3 / 66.3 | 19.8 / 56.0 | 62.3 / 62.3 | 58.7 / 46.9 |
+
+PyMuPDF4LLM's M4 finance and science figures depend on Tesseract (note 3). Granite's M4 `pictures` win uses MLX without the 5090 cheat-sheet failures.
+
+### Scholarly reference extraction (`science` docs, 4 scored)
+
+| Engine | Ref score `rtx-5090-32gb` | Ref score `apple-m4-24gb` |
+|---|---:|---:|
+| MinerU 2.5 | **86.6%** | **86.6%** |
+| PaddleOCR PP-StructureV3 | 74.5% | 75.1% |
+| GROBID (refs only) | **67.7%** | not run |
+| Marker (Surya) | 52.6% | 52.6% |
+| Docling Standard | 47.0% | 47.0% |
+| DeepSeek-OCR (Ollama) | 46.9% | 46.9% |
+| Granite-Docling V2 2B | 42.0% | 42.0% |
+| PyMuPDF4LLM | — | — |
+
+MinerU ties across hardware for references. GROBID remains the only refs-only engine measured on the 5090; it was not attempted on the M4.
+
+### Failures
+
+- **M4:** six engines finished 45/45 with 0% fail/empty. **PaddleOCR** failed empty on **2/45** documents (`pic-06`, `pic-08`). **GROBID** was not run. The chain's run checker falsely flagged `pymupdf4llm` and `deepseek-ocr` as blocked twice each; see `BLOCKERS.md`.
+- **5090:** Granite-Docling lost 3 image cheat sheets (2× 900 s cap, 1× `VlmPipeline` crash). PyMuPDF4LLM returned empty on 20 image-only documents. GROBID failed 2 of 6 science docs. PaddleOCR completed 45/45 with 0% fail/empty.
+
+### Recommendation: what to run on the Mac, what to send to the 5090
+
+The second-brain app shares the Mac's 24 GB, so the local choice is about footprint as much as score.
+
+- **Best M4 quality (when latency is acceptable): Granite-Docling V2 2B MLX** — **87.5** overall, tops six specialties, **75.5** on `pictures`, **0%** fail/empty, about **22.8 s/p** warm and **+5499 MB** RSS. Use for high-stakes layout, math, and cheat sheets when you can wait.
+- **Default fast path on the Mac: Marker (Surya) MPS** — **78.7** overall at **0.26 s/p** warm with **+2459 MB** RSS. Best balance of speed and quality among GPU engines here; weak on math checks (58.6% struct/math).
+- **Finance-first local pass: PyMuPDF4LLM + Tesseract** — **93.9** on `finance`, **0.39 s/p** warm, **+2336 MB** RSS, **0%** empty on this run. Treat as first pass only (math struct 48.3%, pictures 56.0); scores are not comparable with the 5090 run without matching `use_ocr` / Tesseract.
+- **Science / references on the Mac: MinerU 2.5** — **81.5** overall, **88.6** `science`, **86.6%** ref score (matches 5090). No warm median (per-doc reloads); budget **+5482 MB** RSS.
+- **DeepSeek-OCR locally** for a trickle of scanned or math-heavy pages — same **76.8** quality as the 5090, **13.28 s/p** warm (**8.6×** slower than 1.54 s/p there), **+3159 MB** RSS growth on top of ~6.7 GB in Ollama.
+- **Avoid PaddleOCR as a default on the Mac** unless you need its math struct score — **69.2** overall, **26.63 s/p**, **+18608 MB** RSS, **4.4%** fail/empty on pictures; the 5090 CUDA build is **23×** faster warm for similar overall score.
+- **Offload to `rtx-5090-32gb` for:** large DeepSeek-OCR backlogs (~**2,300** pages/hour warm vs ~**270** on the M4); **GROBID** reference extraction (**67.7%**, not available on the M4 in this run); **PaddleOCR** throughput at **1.16 s/p**; and PyMuPDF4LLM baselines **without** Tesseract when you need apples-to-apples against **48.9** overall.

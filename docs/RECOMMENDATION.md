@@ -101,7 +101,7 @@ ocr-bench report --run results/p4-full --out results/p4-full/SCORESHEET.md
 
 ## Apple Silicon (M4, 24 GB unified)
 
-Run `apple-m4-24gb` measured only two engines, because the other venvs were not installed ([`BLOCKERS.md`](../results/apple-m4-24gb/BLOCKERS.md)). DeepSeek-OCR scores the same on the M4 as on the 5090 (76.8 against 76.7, identical unit checks). It is 8.6× slower warm, at 13.3 s/page against 1.54. PyMuPDF4LLM scores 71.7 on the M4, but that is not comparable with 48.9 here: it found Tesseract on the Mac and OCR'd the image-only pages. The VLM judge for the M4 run ran on the 5090 box's Ollama, with the same model and settings. For a second-brain ingest that shares the Mac's memory, run PyMuPDF4LLM (with Tesseract) locally as the first pass and DeepSeek-OCR for a handful of scanned or math pages. Send backlogs, financial tables, and anything that needs Granite, MinerU or Marker to the 5090 until those engines are measured on the M4. Full comparison: [`results/apple-m4-24gb/SCORESHEET.md`](../results/apple-m4-24gb/SCORESHEET.md) §8.
+Run `apple-m4-24gb` measured **seven** conversion engines (GROBID still blocked: no Java, Docker, or service on :8070 — see [`BLOCKERS.md`](../results/apple-m4-24gb/BLOCKERS.md)). **Granite-Docling V2 2B (MLX)** leads overall on the Mac at **87.5** (22.81 s/p warm, +5499 MB RSS). **Marker (Surya) MPS** is the speed sweet spot at **78.7** and **0.26 s/p**. **MinerU 2.5** leads M4 science at **88.6** specialty / **86.6%** scholarly references. **PyMuPDF4LLM** leads M4 finance at **93.9** and **0.39 s/p** (+2336 MB RSS), but its **71.7** overall is not comparable with **48.9** on `rtx-5090-32gb` without Tesseract: the Mac OCR'd image-only pages. DeepSeek-OCR matches the 5090 on quality (**76.8** vs **76.7**) but runs **8.6×** slower warm (13.28 s/p vs 1.54). **PaddleOCR** on M4 is CPU-bound (**26.63 s/p**, +18608 MB RSS, **4.4%** fail/empty on `pic-06` / `pic-08`). The VLM judge for the M4 run used the 5090 box's Ollama (`judge.endpoint: remote-ollama`, same `gemma4:26b` settings as `p4-full`). Full seven-engine routing table: [`results/apple-m4-24gb/SCORESHEET.md`](../results/apple-m4-24gb/SCORESHEET.md) §8.
 
 ## What to add next
 
@@ -109,4 +109,4 @@ Run `apple-m4-24gb` measured only two engines, because the other venvs were not 
 2. Re-measure Marker's peak VRAM on an otherwise idle card.
 3. Treat image cheat sheets as their own follow-up. The best score is 68.8, and Granite timed out or crashed on three of them.
 4. Keep GROBID optional. If reference extraction becomes a requirement, MinerU's 86.6% is the number to beat.
-5. Rerun the M4 bake-off with the Docling, Marker, MinerU and PaddleOCR venvs installed. Pin PyMuPDF4LLM's `use_ocr` so its baseline is the same on every machine.
+5. Pin PyMuPDF4LLM's `use_ocr` (and document whether Tesseract is present) so its baseline is the same on every machine.
