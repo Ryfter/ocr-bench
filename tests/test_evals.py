@@ -179,14 +179,14 @@ def test_add_does_not_clobber_existing_eval_or_run_files(tmp_path, monkeypatch, 
     sheet = tmp_path / "results" / "run-a" / "SCORESHEET.md"
     sheet.write_text("keep\n", encoding="utf-8")
 
-    rc = ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "firefly-rtx5090", "--label", "RTX 5090 32 GB"])
+    rc = ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "rtx-5090-32gb", "--label", "RTX 5090 32 GB"])
     assert rc == 0
     assert scores_path.read_bytes() == before
     assert sheet.read_text(encoding="utf-8") == "keep\n"
     registered = (tmp_path / "results" / "evals.json").read_bytes()
     reg = json.loads(registered)
     assert reg["schema_version"] == 1
-    assert reg["evals"]["run-a"]["hardware_target"] == "firefly-rtx5090"
+    assert reg["evals"]["run-a"]["hardware_target"] == "rtx-5090-32gb"
     assert reg["evals"]["run-a"]["label"] == "RTX 5090 32 GB"
     assert reg["evals"]["run-a"]["run_dir"] == "results/run-a"
     assert reg["evals"]["run-a"]["corpus"] == {"name": "ocr-bench-v1", "version": "1"}
@@ -210,8 +210,8 @@ def test_update_replaces_only_named_engines(tmp_path, monkeypatch):
     ])
     other_path = _run(tmp_path, "run-b", [_engine("gamma", "Gamma", 30, 3.0)])
     other_before = other_path.read_bytes()
-    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "firefly-rtx5090", "--label", "RTX 5090 32 GB"]) == 0
-    assert ocr_bench.main(["evals", "add", "--run", "results/run-b", "--target", "droid-m4", "--label", "Apple M4 24 GB"]) == 0
+    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "rtx-5090-32gb", "--label", "RTX 5090 32 GB"]) == 0
+    assert ocr_bench.main(["evals", "add", "--run", "results/run-b", "--target", "apple-m4-24gb", "--label", "Apple M4 24 GB"]) == 0
     original = json.loads((tmp_path / "results" / "run-a" / "scores.json").read_text(encoding="utf-8"))
     beta_row = next(r for r in original["leaderboard"] if r["engine_id"] == "beta")
     beta_docs = original["per_doc_scores"]["beta"]
@@ -244,7 +244,7 @@ def test_update_replaces_only_named_engines(tmp_path, monkeypatch):
     assert updated["specialty_winners"]["math"]["scores"]["alpha"] == 99
     assert "extra" not in {r["engine_id"] for r in updated["leaderboard"]}
     reg = json.loads((tmp_path / "results" / "evals.json").read_text(encoding="utf-8"))
-    assert reg["evals"]["run-b"]["hardware_target"] == "droid-m4"
+    assert reg["evals"]["run-b"]["hardware_target"] == "apple-m4-24gb"
     assert reg["evals"]["run-b"]["engines"] == ["gamma"]
     assert reg["evals"]["run-a"]["engines"] == ["alpha", "beta"] or set(reg["evals"]["run-a"]["engines"]) == {"alpha", "beta"}
 
@@ -256,7 +256,7 @@ def test_update_drops_sections_the_new_scores_omit(tmp_path, monkeypatch):
         _engine("alpha", "Alpha", 90, 1.0),
         _engine("beta", "Beta", 20, 2.0),
     ])
-    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "firefly-rtx5090", "--label", "RTX 5090 32 GB"]) == 0
+    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "rtx-5090-32gb", "--label", "RTX 5090 32 GB"]) == 0
     fresh = _scores("elsewhere", [_engine("beta", "Beta", 20, 2.0)])
     fresh["leaderboard"].append({
         "engine_id": "alpha",
@@ -302,8 +302,8 @@ def test_rebuild_is_byte_identical_and_has_no_timestamp(tmp_path, monkeypatch):
     _corpus(tmp_path, {"math-01": "short snippet"})
     _run(tmp_path, "run-b", [_engine("gamma", "Gamma", 30, 3.0), _engine("alpha", "Alpha", 70, 1.5)])
     _run(tmp_path, "run-a", [_engine("beta", "Beta", 20, 2.0), _engine("alpha", "Alpha", 80, 4.0)])
-    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "firefly-rtx5090", "--label", "RTX 5090 32 GB"]) == 0
-    assert ocr_bench.main(["evals", "add", "--run", "results/run-b", "--target", "droid-m4", "--label", "Apple M4 24 GB"]) == 0
+    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "rtx-5090-32gb", "--label", "RTX 5090 32 GB"]) == 0
+    assert ocr_bench.main(["evals", "add", "--run", "results/run-b", "--target", "apple-m4-24gb", "--label", "Apple M4 24 GB"]) == 0
     assert ocr_bench.main(["evals", "rebuild"]) == 0
     board = tmp_path / "results" / "combined" / "leaderboard.json"
     sheet = tmp_path / "results" / "combined" / "SCORESHEET.md"
@@ -319,8 +319,8 @@ def test_rebuild_is_byte_identical_and_has_no_timestamp(tmp_path, monkeypatch):
     data = json.loads(first_board)
     targets = [row["hardware_target"] for row in data["rows"]]
     assert targets == sorted(targets)
-    droid = [row["engine_id"] for row in data["rows"] if row["hardware_target"] == "droid-m4"]
-    assert droid[0] == "alpha"
+    m4 = [row["engine_id"] for row in data["rows"] if row["hardware_target"] == "apple-m4-24gb"]
+    assert m4[0] == "alpha"
 
 
 def test_validate_catches_bad_snippet_and_missing_run(tmp_path, monkeypatch, capsys):
@@ -330,7 +330,7 @@ def test_validate_catches_bad_snippet_and_missing_run(tmp_path, monkeypatch, cap
         "schema_version": 1,
         "evals": {
             "ghost": {
-                "hardware_target": "firefly-rtx5090",
+                "hardware_target": "rtx-5090-32gb",
                 "label": "RTX 5090 32 GB",
                 "run_dir": "results/ghost",
                 "engines": [],
@@ -355,7 +355,7 @@ def test_html_has_no_http_assets_and_escapes_hostile_name():
         "schema_version": 1,
         "targets": [{
             "eval_id": "t",
-            "hardware_target": "firefly-rtx5090",
+            "hardware_target": "rtx-5090-32gb",
             "label": "RTX 5090 32 GB",
             "run_dir": "results/t",
             "corpus": {"name": "ocr-bench-v1", "version": "1"},
@@ -364,7 +364,7 @@ def test_html_has_no_http_assets_and_escapes_hostile_name():
         "specialties": ["math", "finance", "science", "business", "diagrams", "pictures", "degraded", "refs"],
         "rows": [{
             "eval_id": "t",
-            "hardware_target": "firefly-rtx5090",
+            "hardware_target": "rtx-5090-32gb",
             "label": "RTX 5090 32 GB",
             "run_dir": "results/t",
             "engine_id": "alpha",
@@ -413,8 +413,8 @@ def test_html_renders_both_targets_and_matches_report_data(tmp_path, monkeypatch
     _corpus(tmp_path, {"math-01": "short snippet"})
     _run(tmp_path, "run-a", [_engine("alpha", "Alpha", 80, 4.0)])
     _run(tmp_path, "run-b", [_engine("alpha", "Alpha", 70, 2.0)])
-    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "firefly-rtx5090", "--label", "RTX 5090 32 GB"]) == 0
-    assert ocr_bench.main(["evals", "add", "--run", "results/run-b", "--target", "droid-m4", "--label", "Apple M4 24 GB"]) == 0
+    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "rtx-5090-32gb", "--label", "RTX 5090 32 GB"]) == 0
+    assert ocr_bench.main(["evals", "add", "--run", "results/run-b", "--target", "apple-m4-24gb", "--label", "Apple M4 24 GB"]) == 0
     html_path = tmp_path / "report.html"
     json_path = tmp_path / "report-data.json"
     assert ocr_bench.main(["report", "--html", "--out", str(html_path), "--json-out", str(json_path)]) == 0
@@ -424,11 +424,11 @@ def test_html_renders_both_targets_and_matches_report_data(tmp_path, monkeypatch
     assert not re.search(r"https?://", html)
     data = json.loads(json_path.read_text(encoding="utf-8"))
     assert json.loads(_payload(html)) == data
-    assert {t["hardware_target"] for t in data["targets"]} == {"firefly-rtx5090", "droid-m4"}
+    assert {t["hardware_target"] for t in data["targets"]} == {"rtx-5090-32gb", "apple-m4-24gb"}
     comp = data["comparisons"][0]
     assert comp["engine_id"] == "alpha"
     assert comp["speed_ratio"] == 0.5
-    assert comp["speed_ratio_of"] == "droid-m4/firefly-rtx5090"
+    assert comp["speed_ratio_of"] == "apple-m4-24gb/rtx-5090-32gb"
     again = html_path.read_bytes()
     assert ocr_bench.main(["report", "--html", "--out", str(html_path), "--json-out", str(json_path)]) == 0
     assert html_path.read_bytes() == again
@@ -439,7 +439,7 @@ def test_rebuild_rejects_run_dir_that_escapes_the_repo(tmp_path, monkeypatch, ca
     monkeypatch.chdir(tmp_path)
     _corpus(tmp_path, {"math-01": "short snippet"})
     _run(tmp_path, "run-a", [_engine("alpha", "Alpha", 80, 4.0)])
-    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "firefly-rtx5090", "--label", "RTX 5090 32 GB"]) == 0
+    assert ocr_bench.main(["evals", "add", "--run", "results/run-a", "--target", "rtx-5090-32gb", "--label", "RTX 5090 32 GB"]) == 0
     reg_path = tmp_path / "results" / "evals.json"
     reg = json.loads(reg_path.read_text(encoding="utf-8"))
     reg["evals"]["run-a"]["run_dir"] = "../outside"

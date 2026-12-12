@@ -110,7 +110,7 @@ Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. A publishe
 
 | Field | Meaning |
 |---|---|
-| `hardware_target` | Stable id, such as `firefly-rtx5090` or `droid-m4` |
+| `hardware_target` | Stable id, such as `rtx-5090-32gb` or `apple-m4-24gb` |
 | `label` | Human label, such as `RTX 5090 32 GB` |
 | `run_dir` | Relative path `results/<id>` |
 | `engines` | Engine ids recorded at `add` or `update` |
@@ -121,7 +121,7 @@ Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. A publishe
 
 ```bash
 ocr-bench evals list
-ocr-bench evals add --run results/p4-full --target firefly-rtx5090 --label "RTX 5090 32 GB"
+ocr-bench evals add --run results/p4-full --target rtx-5090-32gb --label "RTX 5090 32 GB"
 ocr-bench evals update --run results/p4-full --engines marker,docling --from results/refresh/scores.json
 ocr-bench evals validate
 ocr-bench evals rebuild
@@ -159,12 +159,12 @@ ocr-bench evals rebuild
 Keep the old run where it is. Register the new directory under a new target id. `add` will not rewrite `results/p4-full`.
 
 ```bash
-ocr-bench evals add --run results/m4-full --target droid-m4 --label "Apple M4 24 GB"
+ocr-bench evals add --run results/apple-m4-24gb --target apple-m4-24gb --label "Apple M4 24 GB"
 ocr-bench evals rebuild
 ocr-bench report --html
 ```
 
-The report's target filter lists **Both** plus each label. The comparison table's speed ratio is warm seconds per page on the first target id divided by the second. Target ids are sorted, so for these two it is `droid-m4/firefly-rtx5090`. Below 1 means the first id is faster.
+The report's target filter lists **Both** plus each label. The comparison table's speed ratio is warm seconds per page on the first target id divided by the second. Target ids are sorted, so for these two it is `apple-m4-24gb/rtx-5090-32gb`. Below 1 means the first id is faster.
 
 ### Add corpus documents and checks
 

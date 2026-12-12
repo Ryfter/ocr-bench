@@ -826,7 +826,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_evals_list.set_defaults(func=cmd_evals_list)
     p_evals_add = evals_sub.add_parser("add", help="Register a run without rewriting its files")
     p_evals_add.add_argument("--run", required=True, help="results/<id>")
-    p_evals_add.add_argument("--target", required=True, help="Hardware target id, for example firefly-rtx5090")
+    p_evals_add.add_argument("--target", required=True, help="Hardware target id, for example rtx-5090-32gb")
     p_evals_add.add_argument("--label", required=True, help="Human label, for example 'RTX 5090 32 GB'")
     p_evals_add.add_argument("--notes", default="", help="Optional note stored on the eval")
     p_evals_add.set_defaults(func=cmd_evals_add)

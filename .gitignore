@@ -24,6 +24,8 @@ results/*
 results/*/*
 !results/*/scores.json
 !results/*/SCORESHEET.md
+# Hand-written blocker notes (error lines, paths redacted). No converted page text.
+!results/*/BLOCKERS.md
 # Published registry and the offline combined report. Run outputs stay ignored.
 !results/evals.json
 !results/interactive-report.html

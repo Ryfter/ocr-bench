@@ -6,20 +6,30 @@ Built by `ocr-bench evals rebuild` from `results/evals.json`. Running rebuild ag
 
 | Target | Label | Run | Corpus |
 |---|---|---|---|
-| `firefly-rtx5090` | RTX 5090 32 GB | `results/p4-full` | ocr-bench-v1 v1 |
+| `apple-m4-24gb` | Apple M4 24 GB | `results/apple-m4-24gb` | ocr-bench-v1 v1 |
+| `rtx-5090-32gb` | RTX 5090 32 GB | `results/p4-full` | ocr-bench-v1 v1 |
 
 ## Leaderboard
 
 | Target | Rank | Engine | Overall | Warm s/p | Fail/Empty | Mem |
 |---|---:|---|---:|---:|---:|---:|
-| `firefly-rtx5090` | 1 | **Granite-Docling V2 2B** (`granite-docling`) | 83.5 | 9.42 | 6.7% | +29455 MB |
-| `firefly-rtx5090` | 2 | **MinerU 2.5** (`mineru`) | 83.0 | — | 0.0% | +11170 MB |
-| `firefly-rtx5090` | 3 | **Marker (Surya)** (`marker`) | 80.2 | 0.66 | 0.0% | +2 MB |
-| `firefly-rtx5090` | 4 | **DeepSeek-OCR (Ollama)** (`deepseek-ocr`) | 76.7 | 1.54 | 0.0% | +16844 MB |
-| `firefly-rtx5090` | 5 | **PaddleOCR PP-StructureV3** (`paddleocr`) | 70.8 | 1.16 | 0.0% | +29965 MB |
-| `firefly-rtx5090` | 6 | **Docling Standard** (`docling`) | 70.7 | 0.57 | 0.0% | +10925 MB |
-| `firefly-rtx5090` | 7 | **PyMuPDF4LLM (CPU baseline)** (`pymupdf4llm`) | 48.9 | 0.57 | 44.4% | +7059 MB |
-| `firefly-rtx5090` | ref-only | **GROBID (Science Refs)** (`grobid`) | — | 0.12 | 33.3% | +1 MB |
+| `apple-m4-24gb` | 1 | **DeepSeek-OCR (Ollama)** (`deepseek-ocr`) | 76.8 | 13.28 | 0.0% | +3159 MB (RSS) |
+| `apple-m4-24gb` | 2 | **PyMuPDF4LLM (CPU baseline)** (`pymupdf4llm`) | 71.7 | 0.39 | 0.0% | +2336 MB (RSS) |
+| `apple-m4-24gb` | — | **Docling Standard** (`docling`) | — | — | — | — |
+| `apple-m4-24gb` | — | **Granite-Docling V2 2B** (`granite-docling`) | — | — | — | — |
+| `apple-m4-24gb` | — | **Marker (Surya)** (`marker`) | — | — | — | — |
+| `apple-m4-24gb` | — | **MinerU 2.5** (`mineru`) | — | — | — | — |
+| `apple-m4-24gb` | — | **PaddleOCR PP-StructureV3** (`paddleocr`) | — | — | — | — |
+| `rtx-5090-32gb` | 1 | **Granite-Docling V2 2B** (`granite-docling`) | 83.5 | 9.42 | 6.7% | +29455 MB |
+| `rtx-5090-32gb` | 2 | **MinerU 2.5** (`mineru`) | 83.0 | — | 0.0% | +11170 MB |
+| `rtx-5090-32gb` | 3 | **Marker (Surya)** (`marker`) | 80.2 | 0.66 | 0.0% | +2 MB |
+| `rtx-5090-32gb` | 4 | **DeepSeek-OCR (Ollama)** (`deepseek-ocr`) | 76.7 | 1.54 | 0.0% | +16844 MB |
+| `rtx-5090-32gb` | 5 | **PaddleOCR PP-StructureV3** (`paddleocr`) | 70.8 | 1.16 | 0.0% | +29965 MB |
+| `rtx-5090-32gb` | 6 | **Docling Standard** (`docling`) | 70.7 | 0.57 | 0.0% | +10925 MB |
+| `rtx-5090-32gb` | 7 | **PyMuPDF4LLM (CPU baseline)** (`pymupdf4llm`) | 48.9 | 0.57 | 44.4% | +7059 MB |
+| `rtx-5090-32gb` | ref-only | **GROBID (Science Refs)** (`grobid`) | — | 0.12 | 33.3% | +1 MB |
+
+Memory marked `(RSS)` is the runner process tree's peak resident memory on unified memory. It is not comparable 1:1 with a CUDA VRAM delta. See `docs/METHODOLOGY.md`.
 
 ## Specialty scores
 
@@ -27,96 +37,122 @@ Built by `ocr-bench evals rebuild` from `results/evals.json`. Running rebuild ag
 
 | Target | Engine | Score |
 |---|---|---:|
-| `firefly-rtx5090` | `granite-docling` | 90.8 |
-| `firefly-rtx5090` | `mineru` | 87.0 |
-| `firefly-rtx5090` | `deepseek-ocr` | 83.5 |
-| `firefly-rtx5090` | `paddleocr` | 74.7 |
-| `firefly-rtx5090` | `marker` | 70.9 |
-| `firefly-rtx5090` | `docling` | 60.5 |
-| `firefly-rtx5090` | `pymupdf4llm` | 50.7 |
+| `apple-m4-24gb` | `deepseek-ocr` | 83.5 |
+| `apple-m4-24gb` | `pymupdf4llm` | 64.3 |
+| `rtx-5090-32gb` | `granite-docling` | 90.8 |
+| `rtx-5090-32gb` | `mineru` | 87.0 |
+| `rtx-5090-32gb` | `deepseek-ocr` | 83.5 |
+| `rtx-5090-32gb` | `paddleocr` | 74.7 |
+| `rtx-5090-32gb` | `marker` | 70.9 |
+| `rtx-5090-32gb` | `docling` | 60.5 |
+| `rtx-5090-32gb` | `pymupdf4llm` | 50.7 |
 
 ### finance
 
 | Target | Engine | Score |
 |---|---|---:|
-| `firefly-rtx5090` | `granite-docling` | 92.7 |
-| `firefly-rtx5090` | `mineru` | 90.8 |
-| `firefly-rtx5090` | `marker` | 90.3 |
-| `firefly-rtx5090` | `docling` | 80.8 |
-| `firefly-rtx5090` | `pymupdf4llm` | 76.5 |
-| `firefly-rtx5090` | `paddleocr` | 72.5 |
-| `firefly-rtx5090` | `deepseek-ocr` | 67.8 |
+| `apple-m4-24gb` | `pymupdf4llm` | 93.9 |
+| `apple-m4-24gb` | `deepseek-ocr` | 67.8 |
+| `rtx-5090-32gb` | `granite-docling` | 92.7 |
+| `rtx-5090-32gb` | `mineru` | 90.8 |
+| `rtx-5090-32gb` | `marker` | 90.3 |
+| `rtx-5090-32gb` | `docling` | 80.8 |
+| `rtx-5090-32gb` | `pymupdf4llm` | 76.5 |
+| `rtx-5090-32gb` | `paddleocr` | 72.5 |
+| `rtx-5090-32gb` | `deepseek-ocr` | 67.8 |
 
 ### science
 
 | Target | Engine | Score |
 |---|---|---:|
-| `firefly-rtx5090` | `mineru` | 87.2 |
-| `firefly-rtx5090` | `marker` | 86.0 |
-| `firefly-rtx5090` | `granite-docling` | 81.0 |
-| `firefly-rtx5090` | `paddleocr` | 79.5 |
-| `firefly-rtx5090` | `deepseek-ocr` | 78.6 |
-| `firefly-rtx5090` | `docling` | 77.6 |
-| `firefly-rtx5090` | `pymupdf4llm` | 64.3 |
+| `apple-m4-24gb` | `pymupdf4llm` | 87.4 |
+| `apple-m4-24gb` | `deepseek-ocr` | 78.6 |
+| `rtx-5090-32gb` | `mineru` | 87.2 |
+| `rtx-5090-32gb` | `marker` | 86.0 |
+| `rtx-5090-32gb` | `granite-docling` | 81.0 |
+| `rtx-5090-32gb` | `paddleocr` | 79.5 |
+| `rtx-5090-32gb` | `deepseek-ocr` | 78.6 |
+| `rtx-5090-32gb` | `docling` | 77.6 |
+| `rtx-5090-32gb` | `pymupdf4llm` | 64.3 |
 
 ### business
 
 | Target | Engine | Score |
 |---|---|---:|
-| `firefly-rtx5090` | `granite-docling` | 89.5 |
-| `firefly-rtx5090` | `marker` | 87.8 |
-| `firefly-rtx5090` | `deepseek-ocr` | 87.6 |
-| `firefly-rtx5090` | `mineru` | 84.1 |
-| `firefly-rtx5090` | `docling` | 77.2 |
-| `firefly-rtx5090` | `paddleocr` | 70.3 |
-| `firefly-rtx5090` | `pymupdf4llm` | 51.1 |
+| `apple-m4-24gb` | `deepseek-ocr` | 87.3 |
+| `apple-m4-24gb` | `pymupdf4llm` | 68.6 |
+| `rtx-5090-32gb` | `granite-docling` | 89.5 |
+| `rtx-5090-32gb` | `marker` | 87.8 |
+| `rtx-5090-32gb` | `deepseek-ocr` | 87.6 |
+| `rtx-5090-32gb` | `mineru` | 84.1 |
+| `rtx-5090-32gb` | `docling` | 77.2 |
+| `rtx-5090-32gb` | `paddleocr` | 70.3 |
+| `rtx-5090-32gb` | `pymupdf4llm` | 51.1 |
 
 ### diagrams
 
 | Target | Engine | Score |
 |---|---|---:|
-| `firefly-rtx5090` | `granite-docling` | 81.1 |
-| `firefly-rtx5090` | `marker` | 74.9 |
-| `firefly-rtx5090` | `mineru` | 67.4 |
-| `firefly-rtx5090` | `deepseek-ocr` | 66.3 |
-| `firefly-rtx5090` | `docling` | 58.7 |
-| `firefly-rtx5090` | `paddleocr` | 48.1 |
-| `firefly-rtx5090` | `pymupdf4llm` | 47.4 |
+| `apple-m4-24gb` | `deepseek-ocr` | 66.6 |
+| `apple-m4-24gb` | `pymupdf4llm` | 63.3 |
+| `rtx-5090-32gb` | `granite-docling` | 81.1 |
+| `rtx-5090-32gb` | `marker` | 74.9 |
+| `rtx-5090-32gb` | `mineru` | 67.4 |
+| `rtx-5090-32gb` | `deepseek-ocr` | 66.3 |
+| `rtx-5090-32gb` | `docling` | 58.7 |
+| `rtx-5090-32gb` | `paddleocr` | 48.1 |
+| `rtx-5090-32gb` | `pymupdf4llm` | 47.4 |
 
 ### pictures
 
 | Target | Engine | Score |
 |---|---|---:|
-| `firefly-rtx5090` | `mineru` | 68.8 |
-| `firefly-rtx5090` | `deepseek-ocr` | 66.3 |
-| `firefly-rtx5090` | `marker` | 65.2 |
-| `firefly-rtx5090` | `docling` | 62.3 |
-| `firefly-rtx5090` | `paddleocr` | 58.7 |
-| `firefly-rtx5090` | `granite-docling` | 47.8 |
-| `firefly-rtx5090` | `pymupdf4llm` | 19.8 |
+| `apple-m4-24gb` | `deepseek-ocr` | 66.3 |
+| `apple-m4-24gb` | `pymupdf4llm` | 56.0 |
+| `rtx-5090-32gb` | `mineru` | 68.8 |
+| `rtx-5090-32gb` | `deepseek-ocr` | 66.3 |
+| `rtx-5090-32gb` | `marker` | 65.2 |
+| `rtx-5090-32gb` | `docling` | 62.3 |
+| `rtx-5090-32gb` | `paddleocr` | 58.7 |
+| `rtx-5090-32gb` | `granite-docling` | 47.8 |
+| `rtx-5090-32gb` | `pymupdf4llm` | 19.8 |
 
 ## Degradation
 
 | Target | Engine | 150 DPI sim | 96 DPI sim | Delta (96−150) |
 |---|---|---:|---:|---:|
-| `firefly-rtx5090` | `granite-docling` | 86.2% | 85.5% | -0.7 pts |
-| `firefly-rtx5090` | `mineru` | 83.2% | 82.7% | -0.6 pts |
-| `firefly-rtx5090` | `marker` | 84.5% | 84.2% | -0.3 pts |
-| `firefly-rtx5090` | `deepseek-ocr` | 76.4% | 76.9% | +0.5 pts |
-| `firefly-rtx5090` | `paddleocr` | 75.6% | 74.2% | -1.4 pts |
-| `firefly-rtx5090` | `docling` | 77.3% | 77.0% | -0.3 pts |
-| `firefly-rtx5090` | `pymupdf4llm` | 0.0% | 0.0% | +0.0 pts |
-| `firefly-rtx5090` | `grobid` | — | — | — |
+| `apple-m4-24gb` | `deepseek-ocr` | 76.7% | 77.4% | +0.7 pts |
+| `apple-m4-24gb` | `pymupdf4llm` | 66.4% | 68.6% | +2.3 pts |
+| `apple-m4-24gb` | `docling` | — | — | — |
+| `apple-m4-24gb` | `granite-docling` | — | — | — |
+| `apple-m4-24gb` | `marker` | — | — | — |
+| `apple-m4-24gb` | `mineru` | — | — | — |
+| `apple-m4-24gb` | `paddleocr` | — | — | — |
+| `rtx-5090-32gb` | `granite-docling` | 86.2% | 85.5% | -0.7 pts |
+| `rtx-5090-32gb` | `mineru` | 83.2% | 82.7% | -0.6 pts |
+| `rtx-5090-32gb` | `marker` | 84.5% | 84.2% | -0.3 pts |
+| `rtx-5090-32gb` | `deepseek-ocr` | 76.4% | 76.9% | +0.5 pts |
+| `rtx-5090-32gb` | `paddleocr` | 75.6% | 74.2% | -1.4 pts |
+| `rtx-5090-32gb` | `docling` | 77.3% | 77.0% | -0.3 pts |
+| `rtx-5090-32gb` | `pymupdf4llm` | 0.0% | 0.0% | +0.0 pts |
+| `rtx-5090-32gb` | `grobid` | — | — | — |
 
 ## References
 
 | Target | Engine | Ref score | Docs |
 |---|---|---:|---:|
-| `firefly-rtx5090` | `granite-docling` | 42.0% | 4 |
-| `firefly-rtx5090` | `mineru` | 86.6% | 4 |
-| `firefly-rtx5090` | `marker` | 52.6% | 4 |
-| `firefly-rtx5090` | `deepseek-ocr` | 46.9% | 4 |
-| `firefly-rtx5090` | `paddleocr` | 74.5% | 4 |
-| `firefly-rtx5090` | `docling` | 47.0% | 4 |
-| `firefly-rtx5090` | `pymupdf4llm` | — | — |
-| `firefly-rtx5090` | `grobid` | 67.7% | 4 |
+| `apple-m4-24gb` | `deepseek-ocr` | 46.9% | 4 |
+| `apple-m4-24gb` | `pymupdf4llm` | — | — |
+| `apple-m4-24gb` | `docling` | — | — |
+| `apple-m4-24gb` | `granite-docling` | — | — |
+| `apple-m4-24gb` | `marker` | — | — |
+| `apple-m4-24gb` | `mineru` | — | — |
+| `apple-m4-24gb` | `paddleocr` | — | — |
+| `rtx-5090-32gb` | `granite-docling` | 42.0% | 4 |
+| `rtx-5090-32gb` | `mineru` | 86.6% | 4 |
+| `rtx-5090-32gb` | `marker` | 52.6% | 4 |
+| `rtx-5090-32gb` | `deepseek-ocr` | 46.9% | 4 |
+| `rtx-5090-32gb` | `paddleocr` | 74.5% | 4 |
+| `rtx-5090-32gb` | `docling` | 47.0% | 4 |
+| `rtx-5090-32gb` | `pymupdf4llm` | — | — |
+| `rtx-5090-32gb` | `grobid` | 67.7% | 4 |
