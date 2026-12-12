@@ -1,6 +1,6 @@
 # ocr-bench Report — `apple-m4-24gb`
 
-- **Timestamp (UTC):** 2026-12-12T01:07:13.987310+00:00
+- **Timestamp (UTC):** 2026-12-12T13:59:25.406924+00:00
 - **Hardware:** Apple M4, 24 GB unified memory, macOS 27.2.1
 - **Offline conversion mode:** `True` (`HF_DATASETS_OFFLINE=1`, `HF_HUB_OFFLINE=1`, `MINERU_MODEL_SOURCE=local`, `OCR_BENCH_OFFLINE=1`, `PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True`, `TRANSFORMERS_OFFLINE=1`)
 - **Methodology:** See `docs/METHODOLOGY.md` (weights renormalized automatically over active metrics).
@@ -10,32 +10,42 @@
 
 | Rank | Engine | Overall (0–100) | Checks% | Synth OCR% | Text Sim% | Struct/Math% | VLM Judge% | Fail/Empty% | Warm s/p | Peak Mem Δ |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | **DeepSeek-OCR (Ollama)** (`deepseek-ocr`) | **76.8** | 83.9% | 77.0% | 74.6% | 49.2% | 84.4% | 0.0% | 13.28s | +3159 MB (RSS) |
-| 2 | **PyMuPDF4LLM (CPU baseline)** (`pymupdf4llm`) | **71.7** | 76.1% | 67.5% | 82.6% | 48.3% | 69.0% | 0.0% | 0.39s | +2336 MB (RSS) |
+| 1 | **Granite-Docling V2 2B** (`granite-docling`) | **87.5** | 87.7% | 85.9% | 83.3% | 91.6% | 84.0% | 0.0% | 22.81s | +5499 MB (RSS) |
+| 2 | **MinerU 2.5** (`mineru`) | **81.5** | 80.8% | 80.9% | 80.1% | 90.4% | 65.1% | 0.0% | — | +5482 MB (RSS) |
+| 3 | **Marker (Surya)** (`marker`) | **78.7** | 81.5% | 84.4% | 81.5% | 58.6% | 72.5% | 0.0% | 0.26s | +2459 MB (RSS) |
+| 4 | **DeepSeek-OCR (Ollama)** (`deepseek-ocr`) | **76.8** | 83.9% | 77.0% | 74.6% | 49.2% | 84.4% | 0.0% | 13.28s | +3159 MB (RSS) |
+| 5 | **PyMuPDF4LLM (CPU baseline)** (`pymupdf4llm`) | **71.7** | 76.1% | 67.5% | 82.6% | 48.3% | 69.0% | 0.0% | 0.39s | +2336 MB (RSS) |
+| 6 | **Docling Standard** (`docling`) | **70.5** | 73.9% | 76.7% | 80.0% | 41.1% | 61.7% | 0.0% | 2.57s | +6214 MB (RSS) |
+| 7 | **PaddleOCR PP-StructureV3** (`paddleocr`) | **69.2** | 60.8% | 74.7% | 71.8% | 84.9% | 46.6% | 4.4% | 26.63s | +18608 MB (RSS) |
 
 > **Memory:** `(RSS)` is the runner process tree's peak resident memory on unified memory (plus the Ollama server's growth for Ollama engines). It is not comparable 1:1 with a CUDA VRAM delta. See `docs/METHODOLOGY.md`.
 
-> **Omitted from ranked table (0 docs attempted):** `docling` (SKIPPED: venv 'docling' not found under venvs dir), `granite-docling` (SKIPPED: venv 'docling' not found under venvs dir), `marker` (SKIPPED: venv 'marker' not found under venvs dir), `mineru` (SKIPPED: venv 'mineru' not found under venvs dir), `paddleocr` (SKIPPED: venv 'paddleocr' not found under venvs dir)
+> **Check scope:** `mineru` wrote no per-page output, so its unit checks were scored against the whole document. Every other engine is scored per page. See `docs/METHODOLOGY.md`.
 
 ## 2. Per-Specialty Winner Matrix
 
 `pictures` is the image cheat-sheet set (visual cheat sheets, field cards, and other image-only layouts). GROBID is omitted here and scored only under scholarly references.
 
-| Specialty | Winner | `deepseek-ocr` | `pymupdf4llm` |
-|---|---|---:|---:|
-| `math` | **deepseek-ocr** (83.5) | 83.5 | 64.3 |
-| `finance` | **pymupdf4llm** (93.9) | 67.8 | 93.9 |
-| `science` | **pymupdf4llm** (87.4) | 78.6 | 87.4 |
-| `business` | **deepseek-ocr** (87.3) | 87.3 | 68.6 |
-| `diagrams` | **deepseek-ocr** (66.6) | 66.6 | 63.3 |
-| `pictures` | **deepseek-ocr** (66.3) | 66.3 | 56.0 |
+| Specialty | Winner | `granite-docling` | `mineru` | `marker` | `deepseek-ocr` | `pymupdf4llm` | `docling` | `paddleocr` |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `math` | **granite-docling** (90.8) | 90.8 | 86.5 | 66.7 | 83.5 | 64.3 | 60.0 | 74.8 |
+| `finance` | **pymupdf4llm** (93.9) | 92.7 | 89.6 | 90.8 | 67.8 | 93.9 | 80.8 | 72.4 |
+| `science` | **mineru** (88.6) | 80.9 | 88.6 | 86.1 | 78.6 | 87.4 | 77.1 | 79.2 |
+| `business` | **granite-docling** (89.5) | 89.5 | 83.9 | 87.8 | 87.3 | 68.6 | 77.2 | 70.3 |
+| `diagrams` | **granite-docling** (81.3) | 81.3 | 66.6 | 71.0 | 66.6 | 63.3 | 58.7 | 47.6 |
+| `pictures` | **granite-docling** (75.5) | 75.5 | 60.1 | 65.5 | 66.3 | 56.0 | 62.3 | 46.9 |
 
 ## 3. Speed & Peak Memory
 
 | Engine | Backend | Docs | Pages | Cold Wall | Cold s/p | Warm Med s/p | Warm Mean s/p | Peak Mem Δ | Peak Raw VRAM |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Granite-Docling V2 2B | `docling-vlm-mlx:ibm-granite/granite-docling-v2-2b-mlx` | 45 | 423 | 390.71s | 26.05s | 22.81s | 24.46s | +5499 MB (RSS) | — |
+| MinerU 2.5 | `mineru-pipeline` | 45 | 423 | 21.34s | 1.42s | — | — | +5482 MB (RSS) | — |
+| Marker (Surya) | `marker-surya-mps` | 45 | 423 | 5.92s | 0.40s | 0.26s | 0.27s | +2459 MB (RSS) | — |
 | DeepSeek-OCR (Ollama) | `ollama:deepseek-ocr:latest` | 45 | 423 | 172.99s | 11.53s | 13.28s | 15.94s | +3159 MB (RSS) | — |
 | PyMuPDF4LLM (CPU baseline) | `pymupdf4llm-cpu` | 45 | 423 | 2.33s | 0.16s | 0.39s | 0.56s | +2336 MB (RSS) | — |
+| Docling Standard | `docling-standard-mps` | 45 | 423 | 15.31s | 1.02s | 2.57s | 2.44s | +6214 MB (RSS) | — |
+| PaddleOCR PP-StructureV3 | `paddleocr-ppstructurev3-cpu` | 45 | 423 | 603.50s | 40.23s | 26.63s | 56.56s | +18608 MB (RSS) | — |
 
 ## 4. Synthetic Stress Set (Image-Only, 1.5° Skew + Noise/JPEG)
 
@@ -43,24 +53,174 @@
 |---|---:|---:|---:|---:|---:|
 | PyMuPDF4LLM (CPU baseline) | 66.4% | 36.6% | 68.6% | 32.4% | +2.3 pts |
 | DeepSeek-OCR (Ollama) | 76.7% | 28.1% | 77.4% | 28.9% | +0.7 pts |
+| Docling Standard | 77.5% | 22.9% | 75.9% | 24.4% | -1.5 pts |
+| Granite-Docling V2 2B | 86.2% | 14.1% | 85.7% | 14.7% | -0.5 pts |
+| Marker (Surya) | 84.5% | 16.6% | 84.2% | 16.9% | -0.3 pts |
+| MinerU 2.5 | 80.3% | 21.2% | 81.5% | 19.1% | +1.2 pts |
+| PaddleOCR PP-StructureV3 | 75.6% | 24.8% | 73.8% | 26.7% | -1.8 pts |
 
 ## 5. Scholarly Reference Extraction (`science` docs)
 
 | Engine | Scope | Docs | Ref Score% | Count Recall% | Anchor Fidelity% |
 |---|---|---:|---:|---:|---:|
+| MinerU 2.5 | full-doc | 4 | 86.6% | 94.0% | 83.3% |
+| PaddleOCR PP-StructureV3 | full-doc | 4 | 75.1% | 71.3% | 76.7% |
+| Marker (Surya) | full-doc | 4 | 52.6% | 52.6% | 52.5% |
+| Docling Standard | full-doc | 4 | 47.0% | 51.9% | 44.9% |
 | DeepSeek-OCR (Ollama) | full-doc | 4 | 46.9% | 58.1% | 42.1% |
+| Granite-Docling V2 2B | full-doc | 4 | 42.0% | 53.3% | 37.2% |
 
 ## 6. Unit-Test Check Pass Rate by Type (olmOCR-Bench Style)
 
 | Engine | Overall Checks% | Present% | Absent% | Order% | Table Cell% | Math% |
 |---|---:|---:|---:|---:|---:|---:|
+| Granite-Docling V2 2B | 87.7% | 90.1% | 100.0% | 82.9% | 60.0% | 100.0% |
+| MinerU 2.5 | 80.8% | 85.2% | 50.0% | 71.4% | 100.0% | 100.0% |
+| Marker (Surya) | 81.5% | 86.4% | 100.0% | 74.3% | 80.0% | 0.0% |
 | DeepSeek-OCR (Ollama) | 83.9% | 85.2% | 100.0% | 74.3% | 100.0% | 100.0% |
 | PyMuPDF4LLM (CPU baseline) | 76.1% | 82.7% | 16.7% | 74.3% | 100.0% | 0.0% |
+| Docling Standard | 73.9% | 77.8% | 100.0% | 62.9% | 100.0% | 0.0% |
+| PaddleOCR PP-StructureV3 | 60.8% | 63.0% | 100.0% | 40.0% | 100.0% | 100.0% |
 
 ## 7. Per-Document Diagnostic Breakdown
 
 | Engine | Doc | Specialty | Status | Text Sim% | Checks% | TEDS-lite% | Math% | Ref% | VLM Judge% |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|
+| `granite-docling` | `math-01` | `math` | ok | 87.8% | 100.0% (4/4) | — | 100.0% | — | 93.8% |
+| `granite-docling` | `math-02` | `math` | ok | 88.4% | 100.0% (5/5) | — | 96.9% | — | 94.4% |
+| `granite-docling` | `math-03` | `math` | ok | 92.6% | 33.3% (1/3) | — | — | — | 50.0% |
+| `granite-docling` | `math-04` | `math` | ok | 85.6% | 100.0% (3/3) | — | — | — | 100.0% |
+| `granite-docling` | `math-05` | `math` | ok | 68.2% | 100.0% (4/4) | 100.0% | — | — | 100.0% |
+| `granite-docling` | `fin-01` | `finance` | ok | 96.7% | 100.0% (3/3) | — | — | — | 50.0% |
+| `granite-docling` | `fin-02` | `finance` | ok | 90.6% | 100.0% (4/4) | 73.0% | — | — | 87.5% |
+| `granite-docling` | `fin-03` | `finance` | ok | 69.1% | 100.0% (3/3) | — | — | — | 100.0% |
+| `granite-docling` | `fin-04` | `finance` | ok | 87.3% | 100.0% (4/4) | — | — | — | 100.0% |
+| `granite-docling` | `fin-05` | `finance` | ok | 93.5% | 100.0% (4/4) | 100.0% | — | — | 100.0% |
+| `granite-docling` | `sci-01` | `science` | ok | 95.1% | 100.0% (4/4) | — | — | 8.4% | 75.0% |
+| `granite-docling` | `sci-02` | `science` | ok | 97.6% | 75.0% (3/4) | 66.0% | — | 99.1% | 90.6% |
+| `granite-docling` | `sci-03` | `science` | ok | 93.9% | 75.0% (3/4) | — | — | 7.3% | 87.5% |
+| `granite-docling` | `sci-04` | `science` | ok | 86.4% | 100.0% (3/3) | — | — | 53.3% | 81.2% |
+| `granite-docling` | `sci-05` | `science` | ok | 99.6% | 100.0% (3/3) | — | — | — | 100.0% |
+| `granite-docling` | `sci-06` | `science` | ok | — | 100.0% (4/4) | — | — | — | 100.0% |
+| `granite-docling` | `biz-01` | `business` | ok | 74.5% | 100.0% (4/4) | — | — | — | 87.5% |
+| `granite-docling` | `biz-02` | `business` | ok | 82.0% | 100.0% (4/4) | — | — | — | 75.0% |
+| `granite-docling` | `biz-03` | `business` | ok | 76.6% | 66.7% (2/3) | — | — | — | 100.0% |
+| `granite-docling` | `biz-04` | `business` | ok | 68.8% | 100.0% (4/4) | — | — | — | 87.5% |
+| `granite-docling` | `biz-05` | `business` | ok | — | 100.0% (4/4) | — | — | — | 100.0% |
+| `granite-docling` | `diag-01` | `diagrams` | ok | — | 100.0% (4/4) | — | — | — | 62.5% |
+| `granite-docling` | `diag-02` | `diagrams` | ok | — | 100.0% (4/4) | — | — | — | 62.5% |
+| `granite-docling` | `diag-03` | `diagrams` | ok | 91.7% | 50.0% (2/4) | — | — | — | 87.5% |
+| `granite-docling` | `diag-04` | `diagrams` | ok | 88.6% | 66.7% (2/3) | — | — | — | 100.0% |
+| `granite-docling` | `diag-05` | `diagrams` | ok | 56.4% | 100.0% (3/3) | — | — | — | 83.3% |
+| `granite-docling` | `pic-01` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 87.5% |
+| `granite-docling` | `pic-02` | `pictures` | ok | — | 50.0% (2/4) | — | — | — | 37.5% |
+| `granite-docling` | `pic-03` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 50.0% |
+| `granite-docling` | `pic-04` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 75.0% |
+| `granite-docling` | `pic-05` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 87.5% |
+| `granite-docling` | `pic-06` | `pictures` | ok | — | 75.0% (3/4) | — | — | — | 87.5% |
+| `granite-docling` | `pic-07` | `pictures` | ok | 77.1% | 0.0% (0/3) | — | — | — | 58.3% |
+| `granite-docling` | `pic-08` | `pictures` | ok | 51.0% | 33.3% (1/3) | — | — | — | 100.0% |
+| `granite-docling` | `pic-09` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 100.0% |
+| `granite-docling` | `synth-math-150dpi` | `math` | ok | 82.6% | — | — | — | — | — |
+| `granite-docling` | `synth-math-96dpi` | `math` | ok | 82.4% | — | — | — | — | — |
+| `granite-docling` | `synth-fina-150dpi` | `finance` | ok | 94.3% | — | — | — | — | — |
+| `granite-docling` | `synth-fina-96dpi` | `finance` | ok | 94.0% | — | — | — | — | — |
+| `granite-docling` | `synth-scie-150dpi` | `science` | ok | 88.7% | — | — | — | — | — |
+| `granite-docling` | `synth-scie-96dpi` | `science` | ok | 88.8% | — | — | — | — | — |
+| `granite-docling` | `synth-busi-150dpi` | `business` | ok | 88.0% | — | — | — | — | — |
+| `granite-docling` | `synth-busi-96dpi` | `business` | ok | 87.9% | — | — | — | — | — |
+| `granite-docling` | `synth-diag-150dpi` | `diagrams` | ok | 77.4% | — | — | — | — | — |
+| `granite-docling` | `synth-diag-96dpi` | `diagrams` | ok | 75.3% | — | — | — | — | — |
+| `mineru` | `math-01` | `math` | ok | 81.6% | 100.0% (4/4) | — | 86.4% | — | 81.2% |
+| `mineru` | `math-02` | `math` | ok | 76.9% | 100.0% (5/5) | — | 83.3% | — | 56.9% |
+| `mineru` | `math-03` | `math` | ok | 92.2% | 33.3% (1/3) | — | — | — | 100.0% |
+| `mineru` | `math-04` | `math` | ok | 84.5% | 100.0% (3/3) | — | — | — | 100.0% |
+| `mineru` | `math-05` | `math` | ok | 70.0% | 100.0% (4/4) | 100.0% | — | — | 93.8% |
+| `mineru` | `fin-01` | `finance` | ok | 96.8% | 100.0% (3/3) | — | — | — | 50.0% |
+| `mineru` | `fin-02` | `finance` | ok | 88.7% | 100.0% (4/4) | 85.3% | — | — | 100.0% |
+| `mineru` | `fin-03` | `finance` | ok | 69.4% | 100.0% (3/3) | — | — | — | 75.0% |
+| `mineru` | `fin-04` | `finance` | ok | 87.6% | 75.0% (3/4) | — | — | — | 37.5% |
+| `mineru` | `fin-05` | `finance` | ok | 84.6% | 100.0% (4/4) | 98.3% | — | — | 77.1% |
+| `mineru` | `sci-01` | `science` | ok | 92.8% | 100.0% (4/4) | — | — | 93.8% | 56.2% |
+| `mineru` | `sci-02` | `science` | ok | 98.0% | 100.0% (4/4) | 100.0% | — | 99.1% | 100.0% |
+| `mineru` | `sci-03` | `science` | ok | 88.9% | 100.0% (4/4) | — | — | 100.0% | 50.0% |
+| `mineru` | `sci-04` | `science` | ok | 82.8% | 66.7% (2/3) | — | — | 53.3% | 0.0% |
+| `mineru` | `sci-05` | `science` | ok | 97.4% | 100.0% (3/3) | — | — | — | 100.0% |
+| `mineru` | `sci-06` | `science` | ok | — | 100.0% (4/4) | — | — | — | 87.5% |
+| `mineru` | `biz-01` | `business` | ok | 72.6% | 100.0% (4/4) | — | — | — | 75.0% |
+| `mineru` | `biz-02` | `business` | ok | 80.4% | 75.0% (3/4) | — | — | — | 37.5% |
+| `mineru` | `biz-03` | `business` | ok | 73.9% | 66.7% (2/3) | — | — | — | 87.5% |
+| `mineru` | `biz-04` | `business` | ok | 62.2% | 100.0% (4/4) | — | — | — | 87.5% |
+| `mineru` | `biz-05` | `business` | ok | — | 100.0% (4/4) | — | — | — | 87.5% |
+| `mineru` | `diag-01` | `diagrams` | ok | — | 100.0% (4/4) | — | — | — | 37.5% |
+| `mineru` | `diag-02` | `diagrams` | ok | — | 75.0% (3/4) | — | — | — | 25.0% |
+| `mineru` | `diag-03` | `diagrams` | ok | 93.3% | 25.0% (1/4) | — | — | — | 37.5% |
+| `mineru` | `diag-04` | `diagrams` | ok | 86.6% | 100.0% (3/3) | — | — | — | 50.0% |
+| `mineru` | `diag-05` | `diagrams` | ok | 64.0% | 33.3% (1/3) | — | — | — | 83.3% |
+| `mineru` | `pic-01` | `pictures` | ok | — | 0.0% (0/4) | — | — | — | 0.0% |
+| `mineru` | `pic-02` | `pictures` | ok | — | 75.0% (3/4) | — | — | — | 37.5% |
+| `mineru` | `pic-03` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 87.5% |
+| `mineru` | `pic-04` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 62.5% |
+| `mineru` | `pic-05` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 87.5% |
+| `mineru` | `pic-06` | `pictures` | ok | — | 75.0% (3/4) | — | — | — | 37.5% |
+| `mineru` | `pic-07` | `pictures` | ok | 45.2% | 33.3% (1/3) | — | — | — | 37.5% |
+| `mineru` | `pic-08` | `pictures` | ok | 51.6% | 0.0% (0/3) | — | — | — | 91.7% |
+| `mineru` | `pic-09` | `pictures` | ok | — | 50.0% (2/4) | — | — | — | 62.5% |
+| `mineru` | `synth-math-150dpi` | `math` | ok | 79.1% | — | — | — | — | — |
+| `mineru` | `synth-math-96dpi` | `math` | ok | 80.0% | — | — | — | — | — |
+| `mineru` | `synth-fina-150dpi` | `finance` | ok | 89.9% | — | — | — | — | — |
+| `mineru` | `synth-fina-96dpi` | `finance` | ok | 88.5% | — | — | — | — | — |
+| `mineru` | `synth-scie-150dpi` | `science` | ok | 79.0% | — | — | — | — | — |
+| `mineru` | `synth-scie-96dpi` | `science` | ok | 81.8% | — | — | — | — | — |
+| `mineru` | `synth-busi-150dpi` | `business` | ok | 82.2% | — | — | — | — | — |
+| `mineru` | `synth-busi-96dpi` | `business` | ok | 84.5% | — | — | — | — | — |
+| `mineru` | `synth-diag-150dpi` | `diagrams` | ok | 71.2% | — | — | — | — | — |
+| `mineru` | `synth-diag-96dpi` | `diagrams` | ok | 72.6% | — | — | — | — | — |
+| `marker` | `math-01` | `math` | ok | 85.1% | 75.0% (3/4) | — | 16.7% | — | 75.0% |
+| `marker` | `math-02` | `math` | ok | 86.9% | 60.0% (3/5) | — | 32.8% | — | 68.8% |
+| `marker` | `math-03` | `math` | ok | 93.5% | 33.3% (1/3) | — | — | — | 37.5% |
+| `marker` | `math-04` | `math` | ok | 89.2% | 100.0% (3/3) | — | — | — | 100.0% |
+| `marker` | `math-05` | `math` | ok | 67.8% | 100.0% (4/4) | 100.0% | — | — | 72.9% |
+| `marker` | `fin-01` | `finance` | ok | 95.3% | 100.0% (3/3) | — | — | — | 25.0% |
+| `marker` | `fin-02` | `finance` | ok | 88.8% | 100.0% (4/4) | 93.0% | — | — | 92.5% |
+| `marker` | `fin-03` | `finance` | ok | 69.4% | 100.0% (3/3) | — | — | — | 100.0% |
+| `marker` | `fin-04` | `finance` | ok | 85.4% | 100.0% (4/4) | — | — | — | 100.0% |
+| `marker` | `fin-05` | `finance` | ok | 91.8% | 50.0% (2/4) | 98.2% | — | — | 85.4% |
+| `marker` | `sci-01` | `science` | ok | 92.8% | 100.0% (4/4) | — | — | 3.0% | 75.0% |
+| `marker` | `sci-02` | `science` | ok | 95.6% | 100.0% (4/4) | 78.5% | — | 100.0% | 90.6% |
+| `marker` | `sci-03` | `science` | ok | 91.3% | 75.0% (3/4) | — | — | 7.3% | 90.6% |
+| `marker` | `sci-04` | `science` | ok | 92.6% | 100.0% (3/3) | — | — | 100.0% | 93.8% |
+| `marker` | `sci-05` | `science` | ok | 99.6% | 100.0% (3/3) | — | — | — | 100.0% |
+| `marker` | `sci-06` | `science` | ok | — | 100.0% (4/4) | — | — | — | 100.0% |
+| `marker` | `biz-01` | `business` | ok | 64.6% | 100.0% (4/4) | — | — | — | 87.5% |
+| `marker` | `biz-02` | `business` | ok | 76.8% | 100.0% (4/4) | — | — | — | 62.5% |
+| `marker` | `biz-03` | `business` | ok | 76.3% | 66.7% (2/3) | — | — | — | 87.5% |
+| `marker` | `biz-04` | `business` | ok | 59.1% | 100.0% (4/4) | — | — | — | 87.5% |
+| `marker` | `biz-05` | `business` | ok | — | 100.0% (4/4) | — | — | — | 100.0% |
+| `marker` | `diag-01` | `diagrams` | ok | — | 100.0% (4/4) | — | — | — | 50.0% |
+| `marker` | `diag-02` | `diagrams` | ok | — | 100.0% (4/4) | — | — | — | 41.7% |
+| `marker` | `diag-03` | `diagrams` | ok | 93.7% | 50.0% (2/4) | — | — | — | 87.5% |
+| `marker` | `diag-04` | `diagrams` | ok | 91.1% | 33.3% (1/3) | — | — | — | 75.0% |
+| `marker` | `diag-05` | `diagrams` | ok | 60.7% | 66.7% (2/3) | — | — | — | 50.0% |
+| `marker` | `pic-01` | `pictures` | ok | — | 75.0% (3/4) | — | — | — | 37.5% |
+| `marker` | `pic-02` | `pictures` | ok | — | 50.0% (2/4) | — | — | — | 25.0% |
+| `marker` | `pic-03` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 100.0% |
+| `marker` | `pic-04` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 33.3% |
+| `marker` | `pic-05` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 87.5% |
+| `marker` | `pic-06` | `pictures` | ok | — | 50.0% (2/4) | — | — | — | 25.0% |
+| `marker` | `pic-07` | `pictures` | ok | 58.9% | 33.3% (1/3) | — | — | — | 50.0% |
+| `marker` | `pic-08` | `pictures` | ok | 51.1% | 0.0% (0/3) | — | — | — | 91.7% |
+| `marker` | `pic-09` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 50.0% |
+| `marker` | `synth-math-150dpi` | `math` | ok | 81.2% | — | — | — | — | — |
+| `marker` | `synth-math-96dpi` | `math` | ok | 81.5% | — | — | — | — | — |
+| `marker` | `synth-fina-150dpi` | `finance` | ok | 93.3% | — | — | — | — | — |
+| `marker` | `synth-fina-96dpi` | `finance` | ok | 93.3% | — | — | — | — | — |
+| `marker` | `synth-scie-150dpi` | `science` | ok | 93.9% | — | — | — | — | — |
+| `marker` | `synth-scie-96dpi` | `science` | ok | 93.8% | — | — | — | — | — |
+| `marker` | `synth-busi-150dpi` | `business` | ok | 88.0% | — | — | — | — | — |
+| `marker` | `synth-busi-96dpi` | `business` | ok | 87.9% | — | — | — | — | — |
+| `marker` | `synth-diag-150dpi` | `diagrams` | ok | 66.1% | — | — | — | — | — |
+| `marker` | `synth-diag-96dpi` | `diagrams` | ok | 64.5% | — | — | — | — | — |
 | `deepseek-ocr` | `math-01` | `math` | ok | 78.5% | 100.0% (4/4) | — | 100.0% | — | 100.0% |
 | `deepseek-ocr` | `math-02` | `math` | ok | 82.9% | 100.0% (5/5) | — | 96.9% | — | 100.0% |
 | `deepseek-ocr` | `math-03` | `math` | ok | 85.7% | 33.3% (1/3) | — | — | — | 100.0% |
@@ -151,66 +311,93 @@
 | `pymupdf4llm` | `synth-busi-96dpi` | `business` | ok | 69.7% | — | — | — | — | — |
 | `pymupdf4llm` | `synth-diag-150dpi` | `diagrams` | ok | 38.2% | — | — | — | — | — |
 | `pymupdf4llm` | `synth-diag-96dpi` | `diagrams` | ok | 38.6% | — | — | — | — | — |
-
-## 8. RTX 5090 (32 GB) vs Apple M4 (24 GB unified)
-
-This section is written by hand. `report` does not generate it, so re-rendering the sheet drops it. RTX 5090 figures come from [`results/p4-full/SCORESHEET.md`](../p4-full/SCORESHEET.md) (Windows 11, `rtx-5090-32gb`). Apple M4 figures come from the tables above (`apple-m4-24gb`). The corpus and checks are the same (45 documents, 423 pages), and so are the weights.
-
-**Where the judge ran.** Conversion ran on the M4. The VLM judge (`gemma4:26b`, temperature 0, seed 42) ran on the RTX 5090 box's Ollama, reached over the network. It is the same model and settings as `p4-full`, where the judge ran on that same box. Judge scores are therefore comparable between targets. Judge time is not in any speed figure. `scores.json` records this as `judge.endpoint: "remote-ollama"`.
-
-**Only two of eight engines ran on the M4.** The chain built only the default `core` and `pymupdf4llm` venvs (`setup_venvs.sh` was called without `--engines`). Docling, Granite-Docling, Marker, MinerU and PaddleOCR found no venv and were skipped. GROBID was not run because there was no Java runtime. See [`BLOCKERS.md`](./BLOCKERS.md). Any statement below about the missing engines is a gap, not a result.
-
-### Overall, speed, memory, failures
-
-| Engine | Overall 5090 | Overall M4 | Warm s/p 5090 | Warm s/p M4 | M4 / 5090 | Peak VRAM Δ 5090 | Peak RSS Δ M4 | Fail/Empty 5090 | Fail/Empty M4 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Granite-Docling V2 2B | 83.5 | not run | 9.42 | — | — | +29455 MB | — | 6.7% | not run |
-| MinerU 2.5 | 83.0 | not run | — (reloads per doc) | — | — | +11170 MB | — | 0.0% | not run |
-| Marker (Surya) | 80.2 | not run | 0.66 | — | — | +2 MB (idle band) | — | 0.0% | not run |
-| DeepSeek-OCR (Ollama) | 76.7 | **76.8** | 1.54 | 13.28 | **8.6×** | +16844 MB | +3159 MB ¹ | 0.0% | 0.0% |
-| PaddleOCR PP-StructureV3 | 70.8 | not run | 1.16 | — | — | +29965 MB | — | 0.0% | not run |
-| Docling Standard | 70.7 | not run | 0.57 | — | — | +10925 MB | — | 0.0% | not run |
-| PyMuPDF4LLM | 48.9 | **71.7** ² | 0.57 | 0.39 | 0.68× | +7059 MB ³ | +2336 MB | 44.4% | 0.0% |
-| GROBID (references only) | — | not run | 0.12 | — | — | +1 MB | — | 33.3% of 6 | not run |
-
-End to end (`total_wall_sec / total_pages`), DeepSeek-OCR takes 13.56 s/page on the M4 and 1.64 s/page on the 5090 (8.3×). The full 423-page pass took 95.6 min against 11.6 min.
-
-**Memory is not comparable 1:1.** The 5090 column is a CUDA VRAM delta over the idle card. The M4 column is the peak resident memory (RSS) of the runner's process tree on unified memory, plus the Ollama server's growth for DeepSeek-OCR. RSS can miss driver-held Metal buffers (`docs/METHODOLOGY.md` §4.8).
-
-1. **The DeepSeek-OCR M4 figure excludes the model weights.** The warmup pass had already loaded the model into Ollama before the timed run took its baseline, so the delta is working growth only: a median of +331 MB per document and a peak of +3159 MB. Ollama lists `deepseek-ocr:latest` at 6.7 GB. Budget about 6.7 GB resident plus up to about 3 GB of growth. The 5090's +16844 MB includes the model load.
-2. **The PyMuPDF4LLM M4 score is not the same baseline as the 5090's.** PyMuPDF4LLM 2.2 defaults to `use_ocr=True` and calls Tesseract when it finds one. The M4 has Tesseract installed. The 5090 run evidently did not (synthetic similarity 0%, 20 of 45 documents empty). On the M4 it OCR'd the image-only pages: synthetic similarity 67.5% and no empty output. The 22.7-point overall gain (48.9 to 71.7) comes from Tesseract, not from the hardware. The same pymupdf4llm version (2.2) ran on both.
-3. PyMuPDF4LLM does not use the GPU. Its 5090 VRAM delta is other activity on the card, not the engine.
-
-**DeepSeek-OCR quality does not depend on the machine.** It is the same Ollama model on both. Unit checks are identical (83.9%), overall is 76.7 against 76.8, and synthetic similarity is 76.7% against 77.0%. The M4 only changes speed.
-
-### Specialty winners
-
-The M4 winner is the better of the two engines that ran. It is not a full field.
-
-| Specialty | Winner 5090 (all engines) | Winner M4 (2 engines) | DeepSeek-OCR 5090 / M4 | PyMuPDF4LLM 5090 / M4 |
-|---|---|---|---:|---:|
-| `math` | Granite-Docling (90.8) | DeepSeek-OCR (83.5) | 83.5 / 83.5 | 50.7 / 64.3 |
-| `finance` | Granite-Docling (92.7) | PyMuPDF4LLM (93.9) | 67.8 / 67.8 | 76.5 / 93.9 |
-| `science` | MinerU 2.5 (87.2) | PyMuPDF4LLM (87.4) | 78.6 / 78.6 | 64.3 / 87.4 |
-| `business` | Granite-Docling (89.5) | DeepSeek-OCR (87.3) | 87.6 / 87.3 | 51.1 / 68.6 |
-| `diagrams` | Granite-Docling (81.1) | DeepSeek-OCR (66.6) | 66.3 / 66.6 | 47.4 / 63.3 |
-| `pictures` | MinerU 2.5 (68.8) | DeepSeek-OCR (66.3) | 66.3 / 66.3 | 19.8 / 56.0 |
-
-PyMuPDF4LLM's M4 finance and science wins come from Tesseract plus a clean text layer. They are not comparable with Granite's or MinerU's 5090 scores (see note 2).
-
-### Failures
-
-- **M4:** both engines that ran completed 45/45 documents, with no timeouts, errors or empty output. The chain's run checker flagged both as blocked. That was a false positive (see `BLOCKERS.md`). Five engines were not installed and GROBID was not run.
-- **5090:** Granite-Docling lost 3 image cheat sheets (2 hit the 900 s cap, 1 hit `VlmPipeline` crashes). PyMuPDF4LLM returned empty output on 20 image-only documents. GROBID failed 2 of 6.
-
-### Recommendation: what to run on the Mac, what to send to the 5090
-
-The second-brain app shares the Mac's 24 GB, so the local choice is about footprint as much as score.
-
-- **Default local ingest on the Mac: PyMuPDF4LLM with Tesseract installed.** It runs at 0.39 s/page warm with a peak of about 2.3 GB (median about 0.9 GB). It is the best of the two measured engines on finance and science, and it never returned empty output here. It emits no LaTeX (math 0%) and is weak on image cheat sheets (56.0), so treat it as the first pass, not the last.
-- **DeepSeek-OCR locally for a few scanned, math-heavy or picture pages at a time.** It gives the same quality as on the 5090, at about 13 s/page (roughly 270 pages an hour) with about 7–10 GB resident in Ollama while it runs. That is acceptable for a trickle of documents. It is too slow for a backlog, and it competes with second-brain for memory.
-- **Offload to the 5090 box for:**
-  - backlogs and large batches: DeepSeek-OCR is 8.6× faster there, about 2,300 pages an hour;
-  - anything that needs the quality leaders: Granite-Docling (83.5), MinerU (83.0) or Marker (80.2), until they are measured on the M4;
-  - financial tables, because DeepSeek-OCR's TEDS-lite is 0% on both machines.
-- **Next measurement.** Install the missing venvs (`bash scripts/setup_venvs.sh --engines docling,marker,mineru,paddleocr`) and rerun the M4 bake-off. Marker is the most likely to change this advice: on the 5090 it is third overall at 0.66 s/page with the smallest footprint.
+| `docling` | `math-01` | `math` | ok | 88.3% | 75.0% (3/4) | — | 0.0% | — | 86.5% |
+| `docling` | `math-02` | `math` | ok | 87.2% | 60.0% (3/5) | — | 0.0% | — | 58.3% |
+| `docling` | `math-03` | `math` | ok | 93.2% | 33.3% (1/3) | — | — | — | 58.3% |
+| `docling` | `math-04` | `math` | ok | 89.1% | 100.0% (3/3) | — | — | — | 87.5% |
+| `docling` | `math-05` | `math` | ok | 68.0% | 100.0% (4/4) | 100.0% | — | — | 68.8% |
+| `docling` | `fin-01` | `finance` | ok | 96.3% | 100.0% (3/3) | — | — | — | 50.0% |
+| `docling` | `fin-02` | `finance` | ok | 88.7% | 100.0% (4/4) | 31.2% | — | — | 56.7% |
+| `docling` | `fin-03` | `finance` | ok | 67.8% | 100.0% (3/3) | — | — | — | 100.0% |
+| `docling` | `fin-04` | `finance` | ok | 87.8% | 100.0% (4/4) | — | — | — | 100.0% |
+| `docling` | `fin-05` | `finance` | ok | 93.5% | 50.0% (2/4) | 100.0% | — | — | 46.9% |
+| `docling` | `sci-01` | `science` | ok | 94.1% | 100.0% (4/4) | — | — | 4.8% | 43.8% |
+| `docling` | `sci-02` | `science` | ok | 98.6% | 50.0% (2/4) | 97.2% | — | 99.1% | 50.0% |
+| `docling` | `sci-03` | `science` | ok | 92.6% | 100.0% (4/4) | — | — | 7.3% | 93.8% |
+| `docling` | `sci-04` | `science` | ok | 84.7% | 100.0% (3/3) | — | — | 76.7% | 87.5% |
+| `docling` | `sci-05` | `science` | ok | 98.8% | 33.3% (1/3) | — | — | — | 50.0% |
+| `docling` | `sci-06` | `science` | ok | — | 100.0% (4/4) | — | — | — | 62.5% |
+| `docling` | `biz-01` | `business` | ok | 74.1% | 100.0% (4/4) | — | — | — | 87.5% |
+| `docling` | `biz-02` | `business` | ok | 64.9% | 100.0% (4/4) | — | — | — | 62.5% |
+| `docling` | `biz-03` | `business` | ok | 70.7% | 66.7% (2/3) | — | — | — | 100.0% |
+| `docling` | `biz-04` | `business` | ok | 63.4% | 100.0% (4/4) | — | — | — | 100.0% |
+| `docling` | `biz-05` | `business` | ok | — | 0.0% (0/4) | — | — | — | 0.0% |
+| `docling` | `diag-01` | `diagrams` | ok | — | 25.0% (1/4) | — | — | — | 0.0% |
+| `docling` | `diag-02` | `diagrams` | ok | — | 25.0% (1/4) | — | — | — | 0.0% |
+| `docling` | `diag-03` | `diagrams` | ok | 91.8% | 50.0% (2/4) | — | — | — | 87.5% |
+| `docling` | `diag-04` | `diagrams` | ok | 89.1% | 100.0% (3/3) | — | — | — | 75.0% |
+| `docling` | `diag-05` | `diagrams` | ok | 55.7% | 100.0% (3/3) | — | — | — | 75.0% |
+| `docling` | `pic-01` | `pictures` | ok | — | 75.0% (3/4) | — | — | — | 12.5% |
+| `docling` | `pic-02` | `pictures` | ok | — | 50.0% (2/4) | — | — | — | 37.5% |
+| `docling` | `pic-03` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 100.0% |
+| `docling` | `pic-04` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 50.0% |
+| `docling` | `pic-05` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 75.0% |
+| `docling` | `pic-06` | `pictures` | ok | — | 75.0% (3/4) | — | — | — | 62.5% |
+| `docling` | `pic-07` | `pictures` | ok | 32.6% | 0.0% (0/3) | — | — | — | 37.5% |
+| `docling` | `pic-08` | `pictures` | ok | 50.0% | 33.3% (1/3) | — | — | — | 33.3% |
+| `docling` | `pic-09` | `pictures` | ok | — | 75.0% (3/4) | — | — | — | 62.5% |
+| `docling` | `synth-math-150dpi` | `math` | ok | 81.9% | — | — | — | — | — |
+| `docling` | `synth-math-96dpi` | `math` | ok | 71.1% | — | — | — | — | — |
+| `docling` | `synth-fina-150dpi` | `finance` | ok | 81.7% | — | — | — | — | — |
+| `docling` | `synth-fina-96dpi` | `finance` | ok | 88.8% | — | — | — | — | — |
+| `docling` | `synth-scie-150dpi` | `science` | ok | 80.7% | — | — | — | — | — |
+| `docling` | `synth-scie-96dpi` | `science` | ok | 78.4% | — | — | — | — | — |
+| `docling` | `synth-busi-150dpi` | `business` | ok | 87.7% | — | — | — | — | — |
+| `docling` | `synth-busi-96dpi` | `business` | ok | 87.7% | — | — | — | — | — |
+| `docling` | `synth-diag-150dpi` | `diagrams` | ok | 55.2% | — | — | — | — | — |
+| `docling` | `synth-diag-96dpi` | `diagrams` | ok | 53.6% | — | — | — | — | — |
+| `paddleocr` | `math-01` | `math` | ok | 78.7% | 100.0% (4/4) | — | 100.0% | — | 81.2% |
+| `paddleocr` | `math-02` | `math` | ok | 62.7% | 40.0% (2/5) | — | 96.9% | — | 44.5% |
+| `paddleocr` | `math-03` | `math` | ok | 90.9% | 33.3% (1/3) | — | — | — | 100.0% |
+| `paddleocr` | `math-04` | `math` | ok | 81.2% | 33.3% (1/3) | — | — | — | 37.5% |
+| `paddleocr` | `math-05` | `math` | ok | 62.4% | 100.0% (4/4) | 38.9% | — | — | 77.1% |
+| `paddleocr` | `fin-01` | `finance` | ok | 94.1% | 100.0% (3/3) | — | — | — | 62.5% |
+| `paddleocr` | `fin-02` | `finance` | ok | 82.5% | 50.0% (2/4) | 82.6% | — | — | 76.7% |
+| `paddleocr` | `fin-03` | `finance` | ok | 58.9% | 33.3% (1/3) | — | — | — | 62.5% |
+| `paddleocr` | `fin-04` | `finance` | ok | 57.6% | 25.0% (1/4) | — | — | — | 12.5% |
+| `paddleocr` | `fin-05` | `finance` | ok | 70.8% | 75.0% (3/4) | 92.4% | — | — | 61.3% |
+| `paddleocr` | `sci-01` | `science` | ok | 89.0% | 100.0% (4/4) | — | — | 64.3% | 75.0% |
+| `paddleocr` | `sci-02` | `science` | ok | 93.9% | 100.0% (4/4) | 71.4% | — | 69.7% | 90.6% |
+| `paddleocr` | `sci-03` | `science` | ok | 85.8% | 100.0% (4/4) | — | — | 66.3% | 65.6% |
+| `paddleocr` | `sci-04` | `science` | ok | 80.2% | 100.0% (3/3) | — | — | 100.0% | 50.0% |
+| `paddleocr` | `sci-05` | `science` | ok | 96.9% | 100.0% (3/3) | — | — | — | 75.0% |
+| `paddleocr` | `sci-06` | `science` | ok | — | 0.0% (0/4) | — | — | — | 0.0% |
+| `paddleocr` | `biz-01` | `business` | ok | 61.1% | 100.0% (4/4) | — | — | — | 37.5% |
+| `paddleocr` | `biz-02` | `business` | ok | 66.6% | 100.0% (4/4) | — | — | — | 50.0% |
+| `paddleocr` | `biz-03` | `business` | ok | 68.2% | 33.3% (1/3) | — | — | — | 37.5% |
+| `paddleocr` | `biz-04` | `business` | ok | 47.0% | 50.0% (2/4) | — | — | — | 12.5% |
+| `paddleocr` | `biz-05` | `business` | ok | — | 75.0% (3/4) | — | — | — | 37.5% |
+| `paddleocr` | `diag-01` | `diagrams` | ok | — | 25.0% (1/4) | — | — | — | 25.0% |
+| `paddleocr` | `diag-02` | `diagrams` | ok | — | 25.0% (1/4) | — | — | — | 0.0% |
+| `paddleocr` | `diag-03` | `diagrams` | ok | 90.1% | 50.0% (2/4) | — | — | — | 75.0% |
+| `paddleocr` | `diag-04` | `diagrams` | ok | 91.2% | 33.3% (1/3) | — | — | — | 37.5% |
+| `paddleocr` | `diag-05` | `diagrams` | ok | 56.0% | 33.3% (1/3) | — | — | — | 25.0% |
+| `paddleocr` | `pic-01` | `pictures` | ok | — | 75.0% (3/4) | — | — | — | 0.0% |
+| `paddleocr` | `pic-02` | `pictures` | ok | — | 50.0% (2/4) | — | — | — | 50.0% |
+| `paddleocr` | `pic-03` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 62.5% |
+| `paddleocr` | `pic-04` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 50.0% |
+| `paddleocr` | `pic-05` | `pictures` | ok | — | 100.0% (4/4) | — | — | — | 87.5% |
+| `paddleocr` | `pic-06` | `pictures` | fail/empty | — | 0.0% (0/4) | — | — | — | 0.0% |
+| `paddleocr` | `pic-07` | `pictures` | ok | 57.2% | 0.0% (0/3) | — | — | — | 33.3% |
+| `paddleocr` | `pic-08` | `pictures` | fail/empty | 0.0% | 0.0% (0/3) | — | — | — | 0.0% |
+| `paddleocr` | `pic-09` | `pictures` | ok | — | 50.0% (2/4) | — | — | — | 37.5% |
+| `paddleocr` | `synth-math-150dpi` | `math` | ok | 71.7% | — | — | — | — | — |
+| `paddleocr` | `synth-math-96dpi` | `math` | ok | 68.8% | — | — | — | — | — |
+| `paddleocr` | `synth-fina-150dpi` | `finance` | ok | 82.7% | — | — | — | — | — |
+| `paddleocr` | `synth-fina-96dpi` | `finance` | ok | 78.7% | — | — | — | — | — |
+| `paddleocr` | `synth-scie-150dpi` | `science` | ok | 81.2% | — | — | — | — | — |
+| `paddleocr` | `synth-scie-96dpi` | `science` | ok | 76.4% | — | — | — | — | — |
+| `paddleocr` | `synth-busi-150dpi` | `business` | ok | 80.9% | — | — | — | — | — |
+| `paddleocr` | `synth-busi-96dpi` | `business` | ok | 82.8% | — | — | — | — | — |
+| `paddleocr` | `synth-diag-150dpi` | `diagrams` | ok | 61.5% | — | — | — | — | — |
+| `paddleocr` | `synth-diag-96dpi` | `diagrams` | ok | 62.2% | — | — | — | — | — |
