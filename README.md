@@ -1,23 +1,61 @@
 # ocr-bench
 
-`ocr-bench` benchmarks local PDF-to-Markdown and OCR engines on **your own documents**. Each engine runs offline in its own virtual environment. The harness scores what comes out with olmOCR-Bench-style unit checks, text similarity, a table metric (TEDS-lite), math matching, scholarly-reference extraction, and an optional local vision-model judge, then reports quality next to speed and VRAM. The core CLI is torch-free. PDFs never enter git. The first published run compares eight engines on 45 documents (423 pages) on one RTX 5090.
+`ocr-bench` benchmarks local PDF-to-Markdown and OCR engines on **your own documents**. Each engine runs offline in its own virtual environment. The harness scores outputs with olmOCR-Bench-style unit checks, text similarity, TEDS-lite tables, math matching, scholarly-reference extraction, and an optional local vision-model judge, then reports quality beside **warm latency** and **Total Wall** end-to-end time. The core CLI is torch-free. PDFs never enter git.
 
 [![tests](https://github.com/Ryfter/ocr-bench/actions/workflows/test.yml/badge.svg)](https://github.com/Ryfter/ocr-bench/actions/workflows/test.yml) · License: [MIT](./LICENSE) · Modeled on [asr-bench](https://github.com/Ryfter/asr-bench)
 
-## Results: `p4-full` (RTX 5090, 45 docs, 423 pages, offline)
+**Docs:** [`docs/RUNNING.md`](./docs/RUNNING.md) (setup & reproduce) · [`docs/METHODOLOGY.md`](./docs/METHODOLOGY.md) (0–100 scoring) · [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md) · [`docs/CORPUS.md`](./docs/CORPUS.md) · [`results/interactive-report.html`](./results/interactive-report.html) (offline UI)
 
-Full tables: [`results/p4-full/SCORESHEET.md`](./results/p4-full/SCORESHEET.md). Interpretation and caveats: [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md).
+### Benchmark pipeline
 
-| Rank | Engine | Overall | Checks | Synth OCR | Text sim | Struct/Math | Judge | Fail/Empty |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 1 | Granite-Docling V2 2B | **83.5** | 80.0% | 85.8% | 81.1% | 91.6% | 77.6% | 6.7% |
-| 2 | MinerU 2.5 (`vlm-transformers`) | **83.0** | 82.3%\* | 82.9% | 82.0% | 90.8% | 67.3% | 0.0% |
-| 3 | Marker (Surya) | **80.2** | 84.6% | 84.4% | 81.0% | 63.4% | 70.4% | 0.0% |
-| 4 | DeepSeek-OCR (Ollama) | **76.7** | 83.9% | 76.6% | 74.6% | 49.2% | 84.8% | 0.0% |
-| 5 | PaddleOCR PP-StructureV3 | **70.8** | 63.1% | 74.9% | 73.4% | 84.7% | 50.6% | 0.0% |
-| 6 | Docling standard | **70.7** | 73.9% | 77.2% | 80.0% | 41.1% | 62.6% | 0.0% |
-| 7 | PyMuPDF4LLM (CPU baseline) | **48.9** | 58.5% | 0.0% | 83.9% | 48.3% | 58.7% | 44.4% |
-| — | GROBID | references only | | | | | | 33.3% |
+```mermaid
+flowchart LR
+  PDF[Your PDF corpus] --> RUN[ocr-bench run offline]
+  RUN --> MD[outputs/engine/slug.md]
+  MD --> SCORE[ocr-bench score]
+  SCORE --> JSON[scores.json]
+  JSON --> REP[SCORESHEET.md + interactive HTML]
+```
+
+Published runs use the same private 45-document corpus (423 pages) on **`rtx-5090-32gb`** (`results/p4-full`) and **`apple-m4-24gb`** (`results/apple-m4-24gb`). Full per-target sheets: [`results/p4-full/SCORESHEET.md`](./results/p4-full/SCORESHEET.md), [`results/apple-m4-24gb/SCORESHEET.md`](./results/apple-m4-24gb/SCORESHEET.md) (§8 compares both). Combined leaderboard: [`results/combined/SCORESHEET.md`](./results/combined/SCORESHEET.md).
+
+### Interactive report (offline HTML)
+
+Open [`results/interactive-report.html`](./results/interactive-report.html) from disk. Filter by hardware target, sort by **Total Wall** or specialty score, and compare engines side by side.
+
+| Leaderboard & scatter | Specialty tab | Degradation / stress |
+|---|---|---|
+| ![Leaderboard and quality vs warm speed](./docs/assets/report-leaderboard.png) | ![Finance specialty scores](./docs/assets/report-specialty.png) | ![Synthetic degradation view](./docs/assets/report-speed.png) |
+
+## Leaderboards (quality + Total Wall)
+
+| Rank | Engine | RTX 5090 overall | Total Wall (5090) | Apple M4 overall | Total Wall (M4) |
+|---:|---|---:|---:|---:|---:|
+| 1 | Granite-Docling V2 2B | **83.5** | 1h 31m | **87.5** | 2h 42m |
+| 2 | MinerU 2.5 | **83.0** | 20m 25s | 81.5 | 11m 47s |
+| 3 | Marker (Surya) | 80.2 | 5m 24s | 78.7 | **1m 46s** |
+| 4 | DeepSeek-OCR (Ollama) | 76.7 | 11m 34s | 76.8 | 1h 35m |
+| 5 | PaddleOCR PP-StructureV3 | 70.8 | 10m 44s | 69.2 | 7h 26m |
+| 6 | Docling standard | 70.7 | 3m 39s | 70.5 | 11m 25m |
+| 7 | PyMuPDF4LLM | 48.9 † | 4m 24s | 71.7 ‡ | 3m 0s |
+| — | GROBID | refs only | 11s | not run | — |
+
+† 5090 run without Tesseract on image-only pages (44.4% fail/empty). ‡ M4 run with Tesseract via `use_ocr=True` (0% fail/empty). See [`results/apple-m4-24gb/SCORESHEET.md` §8](./results/apple-m4-24gb/SCORESHEET.md).
+
+## Results detail: `p4-full` (RTX 5090 32 GB)
+
+Interpretation and caveats: [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md).
+
+| Rank | Engine | Overall | Checks | Synth OCR | Text sim | Struct/Math | Judge | Fail/Empty | Total Wall |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | Granite-Docling V2 2B | **83.5** | 80.0% | 85.8% | 81.1% | 91.6% | 77.6% | 6.7% | 1h 31m |
+| 2 | MinerU 2.5 (`vlm-transformers`) | **83.0** | 82.3%\* | 82.9% | 82.0% | 90.8% | 67.3% | 0.0% | 20m 25s |
+| 3 | Marker (Surya) | **80.2** | 84.6% | 84.4% | 81.0% | 63.4% | 70.4% | 0.0% | 5m 24s |
+| 4 | DeepSeek-OCR (Ollama) | **76.7** | 83.9% | 76.6% | 74.6% | 49.2% | 84.8% | 0.0% | 11m 34s |
+| 5 | PaddleOCR PP-StructureV3 | **70.8** | 63.1% | 74.9% | 73.4% | 84.7% | 50.6% | 0.0% | 10m 44s |
+| 6 | Docling standard | **70.7** | 73.9% | 77.2% | 80.0% | 41.1% | 62.6% | 0.0% | 3m 39s |
+| 7 | PyMuPDF4LLM (CPU baseline) | **48.9** | 58.5% | 0.0% | 83.9% | 48.3% | 58.7% | 44.4% | 4m 24s |
+| — | GROBID | references only | | | | | | 33.3% | 11s |
 
 \* MinerU wrote no per-page output, so its checks are scored against the whole document. Scoring every engine that way gives MinerU 83.0, Granite 82.7, Marker 81.9. Treat the top three as tied on quality and choose by cost.
 
@@ -60,7 +98,7 @@ Full tables: [`results/p4-full/SCORESHEET.md`](./results/p4-full/SCORESHEET.md).
 
 ## Quickstart
 
-Requires Python 3.10+. The core install pulls only `pymupdf` and `rapidfuzz`.
+Requires **Python 3.11+**. The core install pulls only `pymupdf` and `rapidfuzz`. Full machine setup (venv isolation, offline runs, scoring, reports) is in [`docs/RUNNING.md`](./docs/RUNNING.md).
 
 ```bash
 git clone https://github.com/Ryfter/ocr-bench && cd ocr-bench
@@ -78,11 +116,13 @@ Each engine needs its own venv at `<venvs>/<engine-id>/` (`bin/python` or `Scrip
 .\scripts\setup_venvs.ps1 -TempRoot $env:OCR_BENCH_TMP -Engines core,pymupdf4llm,docling,marker,mineru,paddleocr -CudaIndex cu128
 ```
 
-On Linux or macOS, the minimal equivalent for one engine is:
+On macOS or Linux, `scripts/setup_venvs.sh` does the same (venv root `$OCR_BENCH_VENVS`, default `./tmp/venvs`). It also builds a `core` venv with the repo installed and pytest:
 
 ```bash
-uv venv "$OCR_BENCH_TMP/venvs/pymupdf4llm" && uv pip install --python "$OCR_BENCH_TMP/venvs/pymupdf4llm/bin/python" pymupdf pymupdf4llm
+bash scripts/setup_venvs.sh --engines core,pymupdf4llm,docling,marker,mineru,paddleocr
 ```
+
+Each engine installs independently. The script prints one `setup <engine>: ok|FAILED` line per engine and exits with the number of failures. `--dry-run` prints the commands without running them. How the two scripts differ is in [`docs/PARITY.md`](./docs/PARITY.md).
 
 Run, score, report. Paths come from flags or `OCR_BENCH_CORPUS`, `OCR_BENCH_RESULTS`, `OCR_BENCH_VENVS`, `OCR_BENCH_TMP`:
 
@@ -98,9 +138,131 @@ ocr-bench score --run ./results/demo --corpus "$OCR_BENCH_CORPUS"
 ocr-bench report --run ./results/demo --out ./results/demo/SCORESHEET.md
 ```
 
-Useful flags: `--docs math-01,fin-02` (subset), `--merge` (add or replace one engine in an existing `results.json`), `--judge-from <scores.json>` (rescore without new judge calls), `--check-scope document` (score every engine on the whole document).
+Useful flags: `--device cuda|mps|cpu` (default `mps` on Apple Silicon, else `cuda`), `--docs math-01,fin-02` (subset), `--merge` (add or replace one engine in an existing `results.json`), `--judge-from <scores.json>` (rescore without new judge calls), `--check-scope document` (score every engine on the whole document), `--granite-backend auto|mlx|transformers`, `--mineru-per-page` (see below).
 
-Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. Only `scores.json` and `SCORESHEET.md` are committed.
+Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. A published run commits `scores.json` and `SCORESHEET.md`. The registry and the combined report are committed separately (below).
+
+## Evals registry
+
+`results/evals.json` (`schema_version` 1) is the list of published runs. Each eval is keyed by its run id (`p4-full`) and records:
+
+| Field | Meaning |
+|---|---|
+| `hardware_target` | Stable id, such as `rtx-5090-32gb` or `apple-m4-24gb` |
+| `label` | Human label, such as `RTX 5090 32 GB` |
+| `run_dir` | Relative path `results/<id>` |
+| `engines` | Engine ids recorded at `add` or `update` |
+| `corpus.name` / `corpus.version` | From `corpus-manifest.json`. Version is `corpus_version`, or the trailing `-vN` on `corpus_name` |
+| `notes` | Optional text |
+
+`ocr-bench evals add` reads the run and the manifest. It does not move or rewrite that run's files. Adding the same run id or the same `hardware_target` again fails and leaves the registry untouched.
+
+```bash
+ocr-bench evals list
+ocr-bench evals add --run results/p4-full --target rtx-5090-32gb --label "RTX 5090 32 GB"
+ocr-bench evals update --run results/p4-full --engines marker,docling --from results/refresh/scores.json
+ocr-bench evals validate
+ocr-bench evals rebuild
+ocr-bench report --html
+# optional paths (these are the defaults)
+ocr-bench report --html --out results/interactive-report.html --json-out results/combined/report-data.json
+```
+
+`evals rebuild` writes `results/combined/leaderboard.json` and `results/combined/SCORESHEET.md`. Rows are sorted by target id, then by score. Neither file contains a clock time, so running rebuild again writes the same bytes. `report --html` reads the same registered runs and writes the HTML plus `results/combined/report-data.json`. That JSON is the object the page embeds.
+
+`evals validate` checks three things: every registered `run_dir` exists and its `scores.json` is schema 1, every manifest doc's checks file exists and every `checks/*.jsonl` slug is in the manifest, and every string in those checks is at most 200 characters.
+
+`evals list` prints one row per eval. The engine column is read from the current `scores.json` when that file is present.
+
+### Add a new engine run
+
+Score the engine into the run you want to publish, then rebuild. `--merge` keeps the other engines in that run's `results.json`. `--judge-from` reuses judge rows so you do not call the judge again.
+
+```bash
+ocr-bench run --merge --engines myengine --run-id p4-full --corpus "$OCR_BENCH_CORPUS" --results ./results
+ocr-bench score --run results/p4-full --corpus "$OCR_BENCH_CORPUS" --judge-from results/p4-full/scores.json
+ocr-bench evals rebuild
+ocr-bench report --html
+```
+
+If the new scores live in a different directory, splice only those engines into the registered run. Other engines in that run, and every other target, stay as they are:
+
+```bash
+ocr-bench evals update --run results/p4-full --engines myengine --from results/myengine-only/scores.json
+ocr-bench evals rebuild
+```
+
+### Add a new hardware target
+
+Keep the old run where it is. Register the new directory under a new target id. `add` will not rewrite `results/p4-full`.
+
+```bash
+ocr-bench evals add --run results/apple-m4-24gb --target apple-m4-24gb --label "Apple M4 24 GB"
+ocr-bench evals rebuild
+ocr-bench report --html
+```
+
+The report's target filter lists **Both** plus each label. The comparison table's speed ratio is warm seconds per page on the first target id divided by the second. Target ids are sorted, so for these two it is `apple-m4-24gb/rtx-5090-32gb`. Below 1 means the first id is faster.
+
+### Add corpus documents and checks
+
+1. Add a `docs` entry to `corpus-manifest.json` with an anonymous slug (`math-06`, not the original filename).
+2. Add `checks/<slug>.jsonl`. Every string in a check, including `text`, `before`, `after`, and `latex`, must be at most 200 characters.
+3. `ocr-bench evals validate`
+4. Rescore with the previous judge file: `ocr-bench score --run results/<id> --corpus "$OCR_BENCH_CORPUS" --judge-from results/<id>/scores.json`
+5. `ocr-bench evals rebuild` and `ocr-bench report --html`
+
+### Refresh an engine or a document
+
+```bash
+ocr-bench run --merge --engines marker --docs math-01 --run-id p4-full --corpus "$OCR_BENCH_CORPUS" --results ./results
+ocr-bench score --run results/p4-full --corpus "$OCR_BENCH_CORPUS" --judge-from results/p4-full/scores.json
+ocr-bench evals rebuild && ocr-bench report --html
+```
+
+To copy one engine out of a separate scores file instead of rescoring in place, use `evals update --engines marker --from <that scores.json>`.
+
+### Atomic writes
+
+`evals.json`, `results/combined/*`, the HTML report, and the `scores.json` rewritten by `evals update` are written to a temporary file in the same directory and renamed into place.
+
+### `report-data.json`
+
+`schema_version` 1. Keys, in the shape the page uses:
+
+- `targets[]`: `eval_id`, `hardware_target`, `label`, `run_dir`, `corpus` (`name`, `version`), `notes`
+- `specialties`: `math`, `finance`, `science`, `business`, `diagrams`, `pictures`, `degraded`, `refs`
+- `rows[]`: one engine on one target. Includes `overall_score`, `warm_s_per_page`, `specialty_scores`, `degraded` (`sim_150dpi`, `sim_96dpi`, `degradation_delta`), `refs`, `components`, and `docs[]` (slug, specialty, and numeric metrics only — not the judge blob)
+- `comparisons[]`: one object per engine. `targets[]` holds `overall_score` and `warm_s_per_page` for each registered target. `speed_ratio` is `warm(first target id) / warm(second target id)`. `speed_ratio_of` is those two ids joined by `/`. The ratio is null when either warm time is missing.
+
+The page embeds that JSON in a `script type="application/json"` tag. `<` in the JSON is escaped so a value cannot close the script. The page builds the table, the scatter plot, and the drill-down with `textContent`. The scatter is warm seconds per page on a log x-axis against overall score, one point per engine per target. Specialty tabs switch the table's score column and hide synthetic pages; the degraded tab shows those pages. Ratios stored from 0 to 1 are shown as percents, and degradation delta is shown in percentage points. A references-only or not-run engine is labeled in the table. The target filter limits the table, the scatter, and the engine drill to that hardware. Open the file from disk; there is no stylesheet or script URL.
+
+## Apple Silicon
+
+The harness runs on an Apple Silicon Mac (developed on an M4 with 24 GB of unified memory). The CUDA path is unchanged. Build the venvs with `scripts/setup_venvs.sh` (above), then run with `--device mps`, which is the default on Apple Silicon:
+
+```bash
+OCR_BENCH_VENVS=./tmp/venvs bash scripts/setup_venvs.sh --engines core,pymupdf4llm,docling,marker,mineru,paddleocr
+ocr-bench run --corpus "$OCR_BENCH_CORPUS" --engines pymupdf4llm,docling,granite-docling --run-id m4-demo
+```
+
+| Engine | What runs on Apple Silicon | `device` recorded |
+|---|---|---|
+| `pymupdf4llm` | CPU, as everywhere | `cpu` |
+| `docling` | Docling standard pipeline with `AcceleratorDevice.MPS` | `mps` |
+| `granite-docling` | `--granite-backend auto` (default) picks **MLX** when `mlx-vlm` is installed in the docling venv: Docling's VlmPipeline on the MLX framework with `ibm-granite/granite-docling-v2-2b-mlx`. `--granite-backend transformers` uses Transformers on MPS instead. `--granite-backend mlx` fails if MLX is unavailable rather than silently falling back. | `mps` |
+| `marker` | `TORCH_DEVICE=mps` | `mps` |
+| `mineru` | MinerU CLI with `-d mps` (pipeline backend) | `mps` |
+| `paddleocr` | **CPU.** PaddlePaddle has no Metal build, so an `mps` request runs on CPU and the engine's notes say so. | `cpu` |
+| `deepseek-ocr` | Unchanged: the local Ollama server picks its own accelerator | `ollama-managed` |
+| `grobid` | Unchanged: GROBID HTTP service | `cpu` |
+
+- **Backend in results.** Each engine records `device_requested` and `device` in `results.json`. Granite-Docling's `backend` names the framework and model it actually used (`docling-vlm-mlx:ibm-granite/granite-docling-v2-2b-mlx` or `docling-vlm:ibm-granite/granite-docling-v2-2b`).
+- **Memory.** macOS has no `nvidia-smi`. Runs record `peak_mem_delta_mb` with `mem_kind: "unified-rss"`: the peak resident memory of the runner's process tree, plus the Ollama server's growth for `deepseek-ocr`. That figure is **not comparable 1:1 with a CUDA VRAM delta**. Compare it only between engines on the same Mac. See [METHODOLOGY §4.8](./docs/METHODOLOGY.md#48-reliability-speed-memory). On CUDA machines, `peak_vram_delta_mb` is unchanged and `peak_mem_delta_mb` mirrors it with `mem_kind: "cuda-vram"`.
+- **Hardware info.** `results.json` records the chip (`sysctl machdep.cpu.brand_string`), total memory, OS version, and platform. It never records hostname or username.
+- **Weights.** Runs are offline by default. Warm the caches once with `--online` (the MLX build of Granite-Docling is a separate download from the Transformers build).
+- **MinerU per-page.** `--mineru-per-page` calls the MinerU CLI once per page so per-page checks apply. It is much slower (models reload per page), and it falls back to whole-document conversion when the installed CLI has no `--start`/`--end` flags. See [METHODOLOGY §4.2](./docs/METHODOLOGY.md#42-unit-checks-olmocr-bench-style).
+- **Shared memory.** Heavy engines share RAM with everything else on the Mac. Close other model-serving apps before a timed run, or memory pressure will skew both latency and RSS.
 
 ## Add an engine
 
@@ -181,13 +343,14 @@ Pass `pages=` to `write_markdown` whenever the engine can attribute text to page
 - **Granite-Docling** hit the 900 s cap on `pic-03` and `pic-05` (12-page cheat sheets) and crashed twice on `pic-08` (`RuntimeError: Pipeline VlmPipeline failed`). All three score as failed.
 - **GROBID** returned an empty TEI body for `sci-05` and HTTP 500 for `sci-06`, twice each. It is scored on 4 of 6 science documents.
 - **Marker VRAM** was not captured: +2 MB delta, 2422 MB raw peak, which is the idle band.
-- **MinerU** in `p4-full` wrote no per-page output, so its unit checks are document-scoped. That flaw first made it look like a 50.8-point engine with an 8.5% check rate. The root cause and the rescore are in [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md#the-mineru-finding). A page-scoped MinerU number needs one reconversion.
+- **MinerU** in `p4-full` wrote no per-page output, so its unit checks are document-scoped. That flaw first made it look like a 50.8-point engine with an 8.5% check rate. The root cause and the rescore are in [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md#the-mineru-finding). A page-scoped MinerU number needs one reconversion, which `--mineru-per-page` now provides when the installed CLI supports page ranges.
 - **PaddleOCR on RTX 50-series** needs PaddlePaddle's CUDA 12.9 wheel. PyPI `paddlepaddle-gpu` 2.6.2 does not run there. `setup_venvs.ps1` picks the wheel automatically.
 - **One machine, one run, a private 45-document corpus.** Expect your documents to rank engines differently. That is the reason to run this harness yourself.
 
 ## Documentation
 
-- [docs/METHODOLOGY.md](./docs/METHODOLOGY.md): formulas, weights, specialty overrides, check types, judge rubric
+- [docs/RUNNING.md](./docs/RUNNING.md): prerequisites, `setup_venvs.sh`, offline run flow, scoring, combined HTML report
+- [docs/METHODOLOGY.md](./docs/METHODOLOGY.md): formulas, weights, fail/empty rules, Total Wall, worked example, audit checklist
 - [docs/RECOMMENDATION.md](./docs/RECOMMENDATION.md): what the `p4-full` numbers mean, caveats, reproduce commands
 - [docs/CORPUS.md](./docs/CORPUS.md): corpus composition and synthetic stress recipe
 - [docs/N8N-WEBHOOK.md](./docs/N8N-WEBHOOK.md): the stable `results.json` / `scores.json` contract

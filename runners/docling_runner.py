@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from runners._common import configure_utf8, run_worker_or_oneshot, write_markdown
+from runners._common import configure_utf8, run_worker_or_oneshot, torch_device_name, write_markdown
 
 PAGE_BREAK_TOKEN = "<!-- ocr-bench-page-break -->"
 
@@ -44,6 +44,7 @@ def main() -> None:
     ap.add_argument("--timeout", type=int, default=None)
     args = ap.parse_args()
 
+    device = torch_device_name(args.device)
     state: Dict[str, Any] = {"converter": None, "version": ""}
 
     def convert_one(pdf_path: str, out_path: str, _timeout: Optional[int]) -> Dict[str, Any]:
@@ -55,7 +56,7 @@ def main() -> None:
             from docling.datamodel.pipeline_options import PdfPipelineOptions
             from docling.document_converter import DocumentConverter, PdfFormatOption
 
-            accel = AcceleratorDevice.CUDA if args.device.lower() == "cuda" else AcceleratorDevice.CPU
+            accel = AcceleratorDevice(device)
             opts = PdfPipelineOptions(
                 accelerator_options=AcceleratorOptions(device=accel),
                 do_ocr=True,
@@ -77,7 +78,8 @@ def main() -> None:
             "chars": chars,
             "elapsed_sec": round(elapsed, 3),
             "version": state["version"],
-            "backend": f"docling-standard-{args.device}",
+            "backend": f"docling-standard-{device}",
+            "device": device,
             "metadata": {},
         }
 

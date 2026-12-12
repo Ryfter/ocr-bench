@@ -54,6 +54,8 @@ def main() -> None:
     ap.add_argument("--timeout", type=int, default=None)
     args = ap.parse_args()
 
+    # PaddlePaddle has no Metal build: anything but cuda runs on CPU, and the payload says so.
+    device = "cuda" if args.device.lower() == "cuda" else "cpu"
     state: Dict[str, Any] = {"pipeline": None, "pymupdf": None, "version": ""}
 
     def convert_one(pdf_path: str, out_path: str, _timeout: Optional[int]) -> Dict[str, Any]:
@@ -66,7 +68,7 @@ def main() -> None:
 
             state["pymupdf"] = pymupdf
             state["pipeline"] = PPStructureV3(
-                device="gpu" if args.device.lower() == "cuda" else "cpu"
+                device="gpu" if device == "cuda" else "cpu"
             )
             try:
                 state["version"] = importlib.metadata.version("paddleocr")
@@ -102,8 +104,9 @@ def main() -> None:
             "chars": chars,
             "elapsed_sec": round(elapsed, 3),
             "version": state["version"],
-            "backend": f"paddleocr-ppstructurev3-{args.device}",
-            "metadata": {},
+            "backend": f"paddleocr-ppstructurev3-{device}",
+            "device": device,
+            "metadata": {"device_requested": args.device},
         }
 
     run_worker_or_oneshot(args, convert_one)

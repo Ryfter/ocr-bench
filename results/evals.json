@@ -1,0 +1,44 @@
+{
+  "evals": {
+    "apple-m4-24gb": {
+      "corpus": {
+        "name": "ocr-bench-v1",
+        "version": "1"
+      },
+      "engines": [
+        "deepseek-ocr",
+        "pymupdf4llm",
+        "docling",
+        "granite-docling",
+        "marker",
+        "mineru",
+        "paddleocr"
+      ],
+      "hardware_target": "apple-m4-24gb",
+      "label": "Apple M4 24 GB",
+      "notes": "",
+      "run_dir": "results/apple-m4-24gb"
+    },
+    "p4-full": {
+      "corpus": {
+        "name": "ocr-bench-v1",
+        "version": "1"
+      },
+      "engines": [
+        "granite-docling",
+        "mineru",
+        "marker",
+        "deepseek-ocr",
+        "paddleocr",
+        "docling",
+        "pymupdf4llm",
+        "grobid"
+      ],
+      "hardware_target": "rtx-5090-32gb",
+      "label": "RTX 5090 32 GB",
+      "notes": "",
+      "run_dir": "results/p4-full"
+    }
+  },
+  "schema_version": 1
+}

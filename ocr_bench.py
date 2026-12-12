@@ -6,6 +6,8 @@ Usage:
   python ocr_bench.py run --corpus ./corpus --engines pymupdf4llm,docling,deepseek-ocr
   python ocr_bench.py score --run ./results/<run-id> --corpus ./corpus [--judge]
   python ocr_bench.py report --run ./results/<run-id>
+  python ocr_bench.py report --html
+  python ocr_bench.py evals list|add|update|validate|rebuild
   python ocr_bench.py list-engines
 
 Installed (`pip install -e .`): the `ocr-bench` console command is equivalent.
@@ -20,6 +22,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,7 +41,17 @@ from engines.base import (
     RunConfig,
     parse_page_range,
     prepare_doc_pdf,
-    query_gpu_info,
+    query_hardware_info,
+)
+from scoring.evals import (
+    EvalError,
+    add_eval,
+    collect_problems,
+    list_lines,
+    load_registry,
+    rebuild,
+    update_eval,
+    write_interactive_report,
 )
 from scoring.judge import DEFAULT_JUDGE_MODEL, judge_doc
 from scoring.metrics import (
@@ -134,6 +147,12 @@ DEFAULT_ENGINE_LIST = [
     "deepseek-ocr",
     "grobid",
 ]
+
+
+def default_device() -> str:
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        return "mps"
+    return "cuda"
 
 
 # ---- Corpus Loading ---------------------------------------------------------
@@ -338,6 +357,8 @@ def _write_results_json(
             "offline": cfg.offline,
             "mineru_backend": _resolved_mineru_backend(engine_results, cfg),
             "granite_model": cfg.granite_model or "ibm-granite/granite-docling-v2-2b",
+            "granite_backend_requested": cfg.granite_backend,
+            "mineru_per_page": cfg.mineru_per_page,
             "deepseek_model": cfg.deepseek_model or "deepseek-ocr:latest",
         },
         "engines": [r.to_dict() if hasattr(r, "to_dict") else r for r in engine_results],
@@ -384,14 +405,16 @@ def cmd_run(args: argparse.Namespace) -> int:
         grobid_url=args.grobid_url,
         deepseek_model=args.deepseek_model,
         granite_model=args.granite_model,
+        granite_backend=args.granite_backend,
         mineru_backend=args.mineru_backend,
+        mineru_per_page=args.mineru_per_page,
         include_synthetic=not args.no_synthetic,
     )
 
     run_dir = results_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     out_json = run_dir / "results.json"
-    hardware = query_gpu_info()
+    hardware = query_hardware_info()
 
     engine_results: List[Any] = []
     if getattr(args, "merge", False) and out_json.is_file():
@@ -621,7 +644,28 @@ def cmd_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def _eval_error(exc: Exception) -> int:
+    print(f"ERROR: {exc}", file=sys.stderr)
+    return 2
+
+
 def cmd_report(args: argparse.Namespace) -> int:
+    if args.html and args.run:
+        print("ERROR: report --html reads the combined evals and does not take --run", file=sys.stderr)
+        return 2
+    if args.html:
+        out_path = Path(args.out) if args.out else Path("results/interactive-report.html")
+        json_out = Path(args.json_out) if args.json_out else Path("results/combined/report-data.json")
+        try:
+            write_interactive_report(Path.cwd(), out_path, json_out)
+        except (EvalError, OSError, json.JSONDecodeError) as exc:
+            return _eval_error(exc)
+        print(f"Wrote {out_path}")
+        print(f"Wrote {json_out}")
+        return 0
+    if not args.run:
+        print("ERROR: report requires --run, or --html for the combined report", file=sys.stderr)
+        return 2
     run_dir = Path(args.run)
     scores_path = run_dir / "scores.json"
     if not scores_path.is_file():
@@ -630,9 +674,60 @@ def cmd_report(args: argparse.Namespace) -> int:
     scores = json.loads(scores_path.read_text(encoding="utf-8"))
     md = render_markdown_report(scores)
     out_path = Path(args.out) if args.out else (run_dir / "report.md")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(md, encoding="utf-8")
     print(md)
     print(f"\nWrote report -> {out_path}", file=sys.stderr)
+    return 0
+
+
+def cmd_evals_list(_args: argparse.Namespace) -> int:
+    root = Path.cwd()
+    try:
+        registry = load_registry(root)
+    except EvalError as exc:
+        return _eval_error(exc)
+    for line in list_lines(root, registry):
+        print(line)
+    return 0
+
+
+def cmd_evals_add(args: argparse.Namespace) -> int:
+    try:
+        eval_id = add_eval(Path.cwd(), args.run, args.target, args.label, notes=args.notes or "")
+    except (EvalError, OSError, json.JSONDecodeError) as exc:
+        return _eval_error(exc)
+    print(f"registered {eval_id} target={args.target} label={args.label} run={args.run}")
+    return 0
+
+
+def cmd_evals_update(args: argparse.Namespace) -> int:
+    engines = [part.strip() for part in args.engines.split(",") if part.strip()]
+    try:
+        eval_id = update_eval(Path.cwd(), args.run, engines, Path(args.from_scores))
+    except (EvalError, OSError, json.JSONDecodeError) as exc:
+        return _eval_error(exc)
+    print(f"updated {eval_id} engines={','.join(engines)}")
+    return 0
+
+
+def cmd_evals_validate(_args: argparse.Namespace) -> int:
+    problems = collect_problems(Path.cwd())
+    if problems:
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        return 1
+    print("ok")
+    return 0
+
+
+def cmd_evals_rebuild(_args: argparse.Namespace) -> int:
+    try:
+        rebuild(Path.cwd())
+    except (EvalError, OSError, json.JSONDecodeError) as exc:
+        return _eval_error(exc)
+    print("wrote results/combined/leaderboard.json")
+    print("wrote results/combined/SCORESHEET.md")
     return 0
 
 
@@ -668,13 +763,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--max-docs", type=int, default=None)
     p_run.add_argument("--no-synthetic", action="store_true")
     p_run.add_argument("--timeout", type=int, default=900, help="Per-doc timeout in seconds")
-    p_run.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
+    p_run.add_argument(
+        "--device",
+        default=default_device(),
+        choices=["cuda", "mps", "cpu"],
+        help="Accelerator for torch engines (default: mps on Apple Silicon, else cuda)",
+    )
     p_run.add_argument("--online", action="store_true", help="Allow HF Hub downloads (default is OFFLINE)")
     p_run.add_argument("--ollama-url", default=os.environ.get("OCR_BENCH_OLLAMA_URL", "http://127.0.0.1:11434"))
     p_run.add_argument("--grobid-url", default=os.environ.get("OCR_BENCH_GROBID_URL", "http://127.0.0.1:8070"))
     p_run.add_argument("--deepseek-model", default=None, help="Override Ollama model for deepseek-ocr")
     p_run.add_argument("--granite-model", default=None, help="Override HF model ID for granite-docling")
+    p_run.add_argument(
+        "--granite-backend",
+        default="auto",
+        choices=["auto", "mlx", "transformers"],
+        help="Granite-Docling inference backend (auto: mlx on Apple Silicon when mlx-vlm is installed)",
+    )
     p_run.add_argument("--mineru-backend", default=None, choices=["pipeline", "vlm-transformers"])
+    p_run.add_argument(
+        "--mineru-per-page",
+        action="store_true",
+        help="Run the MinerU CLI once per page so per-page checks apply (slower: models reload per page)",
+    )
     p_run.add_argument("--merge", action="store_true", help="Merge into existing results.json for the same run-id")
     p_run.set_defaults(func=cmd_run)
 
@@ -701,10 +812,33 @@ def build_parser() -> argparse.ArgumentParser:
     p_score.set_defaults(func=cmd_score)
 
     # report
-    p_rep = sub.add_parser("report", help="Render Markdown scoresheet from scores.json")
-    p_rep.add_argument("--run", required=True, help="Path to results/<run-id> directory")
-    p_rep.add_argument("--out", default=None, help="Output path (default: <run>/report.md)")
+    p_rep = sub.add_parser("report", help="Render a Markdown scoresheet or the offline HTML report")
+    p_rep.add_argument("--run", default=None, help="Path to results/<run-id> (Markdown scoresheet)")
+    p_rep.add_argument("--out", default=None, help="Output path (Markdown default: <run>/report.md; HTML default: results/interactive-report.html)")
+    p_rep.add_argument("--html", action="store_true", help="Write the combined offline HTML report")
+    p_rep.add_argument("--json-out", default=None, help="JSON the HTML embeds (default: results/combined/report-data.json)")
     p_rep.set_defaults(func=cmd_report)
+
+    # evals
+    p_evals = sub.add_parser("evals", help="Register runs by hardware target and rebuild the combined leaderboard")
+    evals_sub = p_evals.add_subparsers(dest="evals_command", required=True)
+    p_evals_list = evals_sub.add_parser("list", help="List registered evals")
+    p_evals_list.set_defaults(func=cmd_evals_list)
+    p_evals_add = evals_sub.add_parser("add", help="Register a run without rewriting its files")
+    p_evals_add.add_argument("--run", required=True, help="results/<id>")
+    p_evals_add.add_argument("--target", required=True, help="Hardware target id, for example rtx-5090-32gb")
+    p_evals_add.add_argument("--label", required=True, help="Human label, for example 'RTX 5090 32 GB'")
+    p_evals_add.add_argument("--notes", default="", help="Optional note stored on the eval")
+    p_evals_add.set_defaults(func=cmd_evals_add)
+    p_evals_upd = evals_sub.add_parser("update", help="Replace named engines in one registered run")
+    p_evals_upd.add_argument("--run", required=True, help="results/<id>")
+    p_evals_upd.add_argument("--engines", required=True, help="Comma-separated engine ids to replace")
+    p_evals_upd.add_argument("--from", dest="from_scores", required=True, help="scores.json to copy those engines from")
+    p_evals_upd.set_defaults(func=cmd_evals_update)
+    p_evals_val = evals_sub.add_parser("validate", help="Check the registry, scores schema, manifest, and check snippets")
+    p_evals_val.set_defaults(func=cmd_evals_validate)
+    p_evals_reb = evals_sub.add_parser("rebuild", help="Write results/combined/leaderboard.json and SCORESHEET.md")
+    p_evals_reb.set_defaults(func=cmd_evals_rebuild)
 
     # list-engines
     p_list = sub.add_parser("list-engines", help="List registered OCR engines")

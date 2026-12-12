@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from runners._common import configure_utf8, run_worker_or_oneshot, write_markdown
+from runners._common import configure_utf8, run_worker_or_oneshot, torch_device_name, write_markdown
 
 _MARKER_PAGE_SPLIT_RE = re.compile(r"\n?\{(\d+)\}-{20,}\n?")
 
@@ -44,7 +44,8 @@ def main() -> None:
     ap.add_argument("--timeout", type=int, default=None)
     args = ap.parse_args()
 
-    os.environ["TORCH_DEVICE"] = args.device
+    device = torch_device_name(args.device)
+    os.environ["TORCH_DEVICE"] = device
     state: Dict[str, Any] = {"converter": None, "text_from_rendered": None, "pymupdf": None, "version": ""}
 
     def convert_one(pdf_path: str, out_path: str, _timeout: Optional[int]) -> Dict[str, Any]:
@@ -86,7 +87,8 @@ def main() -> None:
             "chars": chars,
             "elapsed_sec": round(elapsed, 3),
             "version": state["version"],
-            "backend": f"marker-surya-{args.device}",
+            "backend": f"marker-surya-{device}",
+            "device": device,
             "metadata": {},
         }
 

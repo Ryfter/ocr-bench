@@ -60,6 +60,7 @@ def main() -> None:
             "elapsed_sec": round(elapsed, 3),
             "version": state["version"],
             "backend": "pymupdf4llm-cpu",
+            "device": "cpu",
             "metadata": {},
         }
 

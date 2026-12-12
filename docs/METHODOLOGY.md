@@ -69,6 +69,8 @@ The same pooling gives the per-type rates in the scoresheet.
 
 References-only engines are the exception. Their Markdown is a bibliography extract, not the document, so a missing page split does not fall through to whole-document scoring. Those checks are scored against empty pages and fail closed, including `absent`. `--check-scope document` still overrides that and scores the extract.
 
+**MinerU per-page mode.** MinerU's whole-document CLI output does not always carry a page split (it did not in `p4-full`). `ocr-bench run --mineru-per-page` calls the `mineru` CLI once per page with `--start i --end i` (0-indexed) and writes each page's Markdown to `<slug>.pages.json`, so per-page checks apply. The runner first checks that `mineru --help` lists `--start` and `--end`. If the installed CLI lacks them, or the venv has the MinerU 4 `mineru-kit` CLI (page-range syntax not verified for this harness), it converts the whole document as before and records `metadata.per_page: false` with a `per_page_reason`. Each page reloads MinerU's models, so per-page wall time is much higher and is **not** comparable with a whole-document MinerU run. Use it for check scope, not for speed.
+
 `ocr-bench score --check-scope document` scores **every** engine against the whole document. That gives a like-for-like comparison when one engine cannot be scored per page. In `p4-full`, it moved the per-page engines' check rates by −2.3 to +3.1 points (Granite −2.3, DeepSeek-OCR −1.5, PyMuPDF4LLM −0.8, Marker and PaddleOCR 0, Docling +3.1).
 
 ### 4.3 TEDS-lite (tables)
@@ -111,13 +113,21 @@ The judge is Ollama `gemma4:26b` in vision mode at `temperature: 0`, `seed: 42`,
 - **Privacy:** the judge's free-text rationale is discarded, so no page quotes reach `scores.json`.
 - **Reuse:** `--judge-from <scores.json>` reuses stored judge results by (engine, document) and makes no new judge calls for those documents.
 
-### 4.8 Reliability, speed, VRAM
+### 4.8 Reliability, speed, memory
 
 - **Reliability** $= 1 - \text{fail\_empty\_rate}$ over attempted documents.
 - **Latency** is wall seconds per converted page. The first document in a persistent worker is **cold** (it includes model load). Later documents in the same live worker are **warm**, reported as median and mean. Engines that reload per document (MinerU's CLI) have no warm figure, rather than a cold reload labeled as warm.
 - **Peak VRAM delta:** one idle baseline is sampled before an engine starts, then `nvidia-smi --query-gpu=memory.used` is polled every 250 ms. Delta $= \max(0, \text{peak} - \text{baseline})$. Raw peak is also stored. The sampler sees the whole card, so other resident models inflate raw peak, and a short-lived working set can be missed entirely (Marker in `p4-full`).
 
-Speed and VRAM are **not** part of the quality score. They sit beside it so you can pick quality per second or per GB for your hardware.
+- **Memory field (`peak_mem_delta_mb`, `mem_kind`).** Every doc and engine summary also carries a device-neutral memory figure. On a machine with `nvidia-smi` it equals the VRAM delta above and `mem_kind` is `cuda-vram`. On macOS it is `unified-rss` (next bullet). Elsewhere both are null.
+- **Unified memory (Apple Silicon, `mem_kind: unified-rss`).** There is no `nvidia-smi`, and the GPU shares system RAM. `ps -A -o pid=,ppid=,rss=,comm=` is polled every 250 ms (standard library only), and the RSS of the runner process plus all of its descendants is summed. The runner tree does not exist before the engine starts, so its baseline is 0. A persistent worker's later documents therefore include the model weights it already holds, the same as the VRAM delta. For the Ollama engine (`deepseek-ocr`), the processes named `ollama` (server, menu-bar app, and model-runner children) are added, and their RSS sampled once before the engine starts is subtracted. A one-shot runner that exits before the first sample records null.
+- **Unified RSS is not comparable 1:1 with a CUDA VRAM delta.** It measures a different quantity:
+  - It **overcounts** relative to VRAM: RSS includes everything resident in the process (interpreter, libraries, rendered page images, CPU-side tensors), not only accelerator allocations.
+  - It can **undercount** accelerator memory: Metal buffers held by the GPU driver (MPS, MLX) are not always attributed to process RSS, and macOS compresses idle pages, which leaves RSS. Under memory pressure (other apps sharing the same RAM) RSS falls.
+  - Compare `unified-rss` numbers only with other `unified-rss` numbers from the same Mac, ideally with nothing else heavy running. The scoresheet marks these cells `(RSS)` and heads the column `Peak Mem Δ`.
+- **Device.** Each engine records `device_requested` (`--device`) and `device`, the device it actually ran on as reported by the runner. PaddleOCR has no Metal build, so `--device mps` runs it on CPU, with a note. DeepSeek-OCR records `ollama-managed` because the Ollama server chooses its own accelerator. Granite-Docling's backend (`docling-vlm-mlx:<repo>` or `docling-vlm:<repo>`) is recorded in `backend`.
+
+Speed and memory are **not** part of the quality score. They sit beside it so you can pick quality per second or per GB for your hardware.
 
 ## 5. Overall score
 
@@ -150,7 +160,128 @@ A specialty score uses the same renormalized formula, restricted to that special
 
 The override vectors sum to more than 1. Renormalization divides by the sum, which preserves their ratios. Specialty reliability is the share of that specialty's documents that did not fail.
 
-## 6. Reproduce
+### Scoring and weighting flow
+
+```mermaid
+flowchart TD
+  subgraph inputs [Per engine outputs]
+    MD[Markdown + optional pages.json]
+    CHK[checks/slug.jsonl]
+    REF[PDF text layer or gt.txt]
+  end
+  subgraph metrics [Deterministic metrics per document]
+    NORM[normalize_text]
+    CHK --> UNIT[Unit checks pooled]
+    REF --> NORM
+    MD --> NORM
+    NORM --> TEXT[text_sim / synth_sim]
+    NORM --> TEDS[TEDS-lite on table checks]
+    NORM --> MATH[math_score on math checks]
+    MD --> REFS[ref_score on science docs]
+  end
+  subgraph judge [Optional VLM judge]
+    IMG[Page raster] --> VLM[Ollama gemma4:26b temp=0 seed=42]
+    MD --> VLM
+    VLM --> JNORM[vlm_judge_norm]
+  end
+  subgraph rollups [Engine rollups]
+    UNIT --> CPR[check_pass_rate]
+    TEXT --> TSYN[synth_sim + text_sim]
+    TEDS --> SM[struct_math = mean teds_lite math_score]
+    MATH --> SM
+    FAIL[fail_empty_rate] --> REL[reliability = 1 - fail_empty]
+  end
+  subgraph score [0-100 composite]
+    CPR --> W[Weighted sum with renormalization]
+    TSYN --> W
+    SM --> W
+    JNORM --> W
+    REL --> W
+    W --> OVR[overall_score]
+  end
+  subgraph side [Not in quality score]
+    MD --> WALL[total_wall_sec sum of doc wall times]
+    MD --> MEM[peak VRAM delta or unified RSS]
+  end
+```
+
+### When a component is missing
+
+Renormalization is automatic: only components with a non-`null` engine-level value enter $A$. Examples:
+
+| Situation | Dropped component | Effect |
+|---|---|---|
+| `ocr-bench score` without `--judge` | `vlm_judge_norm` | Remaining five weights are divided by 0.90 instead of 1.00 |
+| Engine has no LaTeX and no table GT | `struct_math` (both `teds_lite` and `math_score` null at rollup) | The 0.15 struct/math bucket is omitted |
+| References-only engine (GROBID) | Entire overall composite | Overall is `null`; only `ref_score` tables apply |
+| Synthetic-only corpus slice | `text_sim` (no born-digital docs) | Born-digital text weight drops out of the average |
+
+`scores.json` → `leaderboard[].active_weights` stores the **renormalized** weights actually used for that engine's overall line.
+
+## 6. Fail/empty, reliability, and Total Wall
+
+A document is **failed or empty** (§2) when:
+
+- the engine subprocess exits non-zero,
+- the run hits the per-document timeout (default **900 s**), or
+- the Markdown has **fewer than 20 non-whitespace characters** after normalization.
+
+For such a document, every applicable metric is forced to **0** (checks, text similarity, TEDS-lite, math, judge). Skipped documents (engine does not support the doc type) are omitted from denominators.
+
+**Reliability** at engine level:
+
+$$\text{reliability} = 1 - \text{fail\_empty\_rate}, \qquad \text{fail\_empty\_rate} = \frac{\#\text{failed or empty attempted docs}}{\#\text{attempted docs}}$$
+
+**`total_wall_sec`** is the **sum of per-document wall seconds** for all attempted documents, including failures and timeouts. A timed-out document contributes up to the timeout cap to the sum. It is **not** divided by pages in the score; scoresheets print a human label via `format_total_wall_sec` (for example `1m 46s`, `11m 47s`, `2h 42m`). Warm/cold **seconds per page** are separate latency statistics on successful timing samples; MinerU-style per-document reloads may leave warm median empty while `total_wall_sec` still reflects full end-to-end time.
+
+Judge wall time is **never** included in `total_wall_sec`.
+
+## 7. Worked example (illustrative)
+
+> **Label:** this walk-through is a pedagogical composite. Numbers are rounded; it is not copied from a single `scores.json` row.
+
+**Document:** born-digital `finance-02`, 3 pages, not synthetic.
+
+1. **Conversion** produces Markdown with a pipe table and no displayed equations.
+2. **Normalization** strips headings and collapses whitespace on both hypothesis and reference text layer.
+3. **Unit checks** (3 pages × several checks): pooled **8/10** passed → `check_pass_rate = 0.80` for this doc.
+4. **Text similarity:** NED **0.12** → `text_sim = 0.88`.
+5. **TEDS-lite:** one GT table, predicted table tree edit cost yields **0.76**.
+6. **Math:** no `math` checks with scores → `math_score` null for this doc.
+7. **VLM judge** (with `--judge`): page norms **(0.75, 0.50, 0.625)** → document `vlm_judge_norm = 0.625`.
+8. **Document failed?** No → reliability contribution 1.0.
+
+Engine rollups average/similarity-pool across all real docs; suppose for this engine across the full corpus:
+
+| Component | Engine value $m_k$ |
+|---|---:|
+| `check_pass_rate` | 0.80 |
+| `synth_sim` | 0.85 |
+| `text_sim` | 0.88 |
+| `struct_math` | 0.76 (only TEDS; math half absent at rollup) |
+| `vlm_judge_norm` | 0.62 |
+| `reliability` | 0.95 |
+
+Active weights (all six present): sum $w = 1.00$.
+
+$$\text{Overall} = 100 \times (0.35×0.80 + 0.20×0.85 + 0.15×0.88 + 0.15×0.76 + 0.10×0.62 + 0.05×0.95) \approx 80.0$$
+
+If `--judge` had not been run, `vlm_judge_norm` would drop out and the divisor becomes **0.90**, reweighting the five remaining components proportionally.
+
+## 8. Audit checklist
+
+| Question | Where to verify |
+|---|---|
+| Exact check matching rules | `scoring/metrics.py` (`score_checks`, `normalize_text`) |
+| TEDS-lite tree DP | `scoring/metrics.py` (`teds_lite`) |
+| LaTeX canonicalization | `scoring/metrics.py` (`canonicalize_latex`) |
+| Composite weights / specialty overrides | `scoring/report.py` (`BASE_WEIGHTS`, `_specialty_weights`) |
+| Judge prompt and parsing | `prompts/vlm_judge.txt`, `scoring/judge.py` |
+| Fail/empty threshold | `scoring/metrics.py` (`failed_or_empty`) |
+| `total_wall_sec` aggregation | `engines/base.py` (`EngineRunResult.total_wall_sec`) |
+| Markdown scoresheet columns | `scoring/report.py` (`render_markdown_report`) |
+
+## 9. Reproduce
 
 ```bash
 pip install -e ".[dev]"
@@ -165,4 +296,4 @@ ocr-bench score --run results/my-run --corpus "$OCR_BENCH_CORPUS" --judge-from r
 ocr-bench score --run results/my-run --corpus "$OCR_BENCH_CORPUS" --judge-from results/my-run/scores.json --check-scope document
 ```
 
-`report` reads only `scores.json`, so `results/p4-full/SCORESHEET.md` can be regenerated from a clean clone.
+`report` reads only `scores.json`, so `results/p4-full/SCORESHEET.md` can be regenerated from a clean clone. Step-by-step setup and run instructions for a fresh machine are in [`docs/RUNNING.md`](./RUNNING.md).
