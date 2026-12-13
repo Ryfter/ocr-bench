@@ -1,0 +1,3 @@
+{"id": "fin-03-p3-present-1", "type": "present", "page": 3, "text": "We set out to compile foundational trends related to AI. A starting collection of several disparate datapoints turned in", "source": "text-layer"}
+{"id": "fin-03-p3-present-2", "type": "present", "page": 3, "text": "OpenAI’s ChatGPT with its extremely easy-to-use / speedy user interface.", "source": "text-layer"}
+{"id": "fin-03-p3-order-1", "type": "order", "page": 3, "before": "We set out to compile foundational trends related to AI. A starting collection of several", "after": "And, to the many friends and technology builders who helped, directly or via your work, an", "source": "text-layer"}

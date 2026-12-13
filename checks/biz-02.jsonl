@@ -1,0 +1,4 @@
+{"id": "biz-02-p6-present-1", "type": "present", "page": 6, "text": "The opportunity for human potential at work has never been greater. People are using AI and agents to expand what they c", "source": "text-layer"}
+{"id": "biz-02-p6-present-2", "type": "present", "page": 6, "text": "Bridging that gap means redesigning the operating model across employees, leaders, and the organization. The ones alread", "source": "text-layer"}
+{"id": "biz-02-p6-order-1", "type": "order", "page": 6, "before": "The opportunity for human potential at work has never been greater. People are using AI an", "after": "Here’s what Frontier Firms do differently—and how we can all take control of what comes ne", "source": "text-layer"}
+{"id": "biz-02-p6-absent-1", "type": "absent", "page": 6, "text": "2026 Work Trend Index Annual Report", "source": "text-layer"}

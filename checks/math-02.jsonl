@@ -1,0 +1,5 @@
+{"id": "math-02-p2-present-1", "type": "present", "page": 2, "text": "Furthermore, beyond efficiency, most existing architectures–ranging from Hopfield Networks (Hopfield 1982) to LSTMs (Jür", "source": "text-layer"}
+{"id": "math-02-p2-present-2", "type": "present", "page": 2, "text": "This perspective, can help us better understand existing paradigms, their critical differences, and design more effectiv", "source": "text-layer"}
+{"id": "math-02-p2-order-1", "type": "order", "page": 2, "before": "Furthermore, beyond efficiency, most existing architectures–ranging from Hopfield Networks", "after": "Neural Memory (§3). We present a (deep) neural long-term memory that (as a meta in-context", "source": "text-layer"}
+{"id": "math-02-p4-math-1", "type": "math", "page": 4, "latex": "\\mathcal{M}_t = f(\\mathcal{M}_{t-1}, x_t)", "source": "text-layer"}
+{"id": "math-02-p5-math-1", "type": "math", "page": 5, "latex": "\\mathcal{M}_t = \\mathcal{M}_{t-1} - \\theta_t \\nabla \\ell(\\mathcal{M}_{t-1}; x_t)", "source": "text-layer"}

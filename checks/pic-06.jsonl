@@ -1,0 +1,4 @@
+{"id": "pic-06-p2-present-1", "type": "present", "page": 2, "text": "GET STARTED", "source": "vlm-proposed"}
+{"id": "pic-06-p2-present-2", "type": "present", "page": 2, "text": "Go to gemini.google.com.", "source": "vlm-proposed"}
+{"id": "pic-06-p2-order-3", "type": "order", "page": 2, "before": "GET STARTED", "after": "Sign up for free.", "source": "vlm-proposed"}
+{"id": "pic-06-p2-present-4", "type": "present", "page": 2, "text": "Ask Gemini", "source": "vlm-proposed"}

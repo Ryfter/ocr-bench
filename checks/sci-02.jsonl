@@ -1,0 +1,5 @@
+{"id": "sci-02-p2-present-1", "type": "present", "page": 2, "text": "mission requirements or improving system reliability and robustness during CS failures. An adaptable SoS can operate eff", "source": "text-layer"}
+{"id": "sci-02-p2-present-2", "type": "present", "page": 2, "text": "The holonic architecture presents a promising framework by representing CS as self-governing entities, known as ‘holons’", "source": "text-layer"}
+{"id": "sci-02-p2-order-1", "type": "order", "page": 2, "before": "mission requirements or improving system reliability and robustness during CS failures. An", "after": "This paper is an extended version of our work published in ICSOFT 2024 [2], where we intro", "source": "text-layer"}
+{"id": "sci-02-p4-table-cell-1", "type": "table_cell", "page": 4, "header_or_row": "Central management", "cell": "Semi", "source": "text-layer"}
+{"id": "sci-02-p4-table-1", "type": "table", "page": 4, "gt_table": [["Type Characteristic", "Directed", "Acknowledged", "Collaborative", "Virtual"], ["Central management", "Yes", "Semi", "No", "No"], ["Agreed-up goal", "Yes", "Yes", "Yes", "No"]], "source": "text-layer"}

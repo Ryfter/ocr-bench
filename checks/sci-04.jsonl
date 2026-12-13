@@ -1,0 +1,3 @@
+{"id": "sci-04-p5-present-1", "type": "present", "page": 5, "text": "2024b). While the original AfroBench-Lite evalu- ated on only 14 languages, we expanded the cov- erage of our evaluation", "source": "text-layer"}
+{"id": "sci-04-p5-present-2", "type": "present", "page": 5, "text": "The Monolingual Trade-off Adding only mono- lingual data (22B tokens) yields substantial gains on non-reasoning tasks, w", "source": "text-layer"}
+{"id": "sci-04-p5-order-1", "type": "order", "page": 5, "before": "2024b). While the original AfroBench-Lite evalu- ated on only 14 languages, we expanded th", "after": "5Qwen 3 supported languages 6For the data mixture ablation study, we use the Hug- gingFace", "source": "text-layer"}

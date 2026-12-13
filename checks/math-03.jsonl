@@ -1,0 +1,3 @@
+{"id": "math-03-p6-present-1", "type": "present", "page": 6, "text": "Attack Success Rate Clean Accuracy Near-Trigger Accuracy Clean training begins", "source": "text-layer"}
+{"id": "math-03-p6-present-2", "type": "present", "page": 6, "text": "For all of these metrics, higher is better from the attacker’s perspective and a perfect score is 1.", "source": "text-layer"}
+{"id": "math-03-p6-order-1", "type": "order", "page": 6, "before": "Attack Success Rate Clean Accuracy Near-Trigger Accuracy Clean training begins", "after": "In Appendix C we present additional results based on the language-switching setting, inves", "source": "text-layer"}

@@ -1,0 +1,4 @@
+{"id": "biz-04-p4-present-1", "type": "present", "page": 4, "text": "early a decade into McKinsey’s survey research on companies’ use of AI, organizations are deepening their use of these t", "source": "text-layer"}
+{"id": "biz-04-p4-present-2", "type": "present", "page": 4, "text": "The survey also finds that AI-related operating costs are beginning to constrain AI use for about one in five organizati", "source": "text-layer"}
+{"id": "biz-04-p4-order-1", "type": "order", "page": 4, "before": "early a decade into McKinsey’s survey research on companies’ use of AI, organizations are", "after": "The experience of a small group of high performers points to a path forward. These organiz", "source": "text-layer"}
+{"id": "biz-04-p4-absent-1", "type": "absent", "page": 4, "text": "The state of AI in 2026: On the road to ROI", "source": "text-layer"}

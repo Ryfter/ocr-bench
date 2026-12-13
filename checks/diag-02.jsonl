@@ -1,0 +1,4 @@
+{"id": "diag-02-p1-present-1", "type": "present", "page": 1, "text": "AI Litigation Landscape", "source": "vlm-proposed"}
+{"id": "diag-02-p1-present-2", "type": "present", "page": 1, "text": "The useful framing These lawsuits cluster around a lifecycle", "source": "vlm-proposed"}
+{"id": "diag-02-p1-order-3", "type": "order", "page": 1, "before": "AI Litigation Landscape", "after": "Takeaway The slide's original list is strongest when shown as a map", "source": "vlm-proposed"}
+{"id": "diag-02-p1-present-4", "type": "present", "page": 1, "text": "Copyright / training data NYT, Turow, publishers, music publishers", "source": "vlm-proposed"}
