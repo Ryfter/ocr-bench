@@ -7,7 +7,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 · Modeled on [asr-bench](https://github.com/Ryfter/asr-bench)
 
-**Jump to:** [Engines tested](#engines--tools-tested) · [Headline leaderboard](#headline-leaderboard-rtx-5090--apple-m4) · [RTX 5090 results](#full-benchmark-1--nvidia-rtx-5090-32-gb) · [Apple M4 results](#full-benchmark-2--apple-m4-24-gb-unified-memory) · [Recommendations](#which-engine-should-i-use) · [Quickstart](#quickstart) · [Docs](#documentation)
+**Jump to:** [Install with AI](#install-with-your-ai-assistant) · [Engines tested](#engines--tools-tested) · [Headline leaderboard](#headline-leaderboard-rtx-5090--apple-m4) · [RTX 5090 results](#full-benchmark-1--nvidia-rtx-5090-32-gb) · [Apple M4 results](#full-benchmark-2--apple-m4-24-gb-unified-memory) · [Recommendations](#which-engine-should-i-use) · [Quickstart](#quickstart) · [Docs](#documentation) · [Benchmark suite](#local-ai-benchmark-suite)
 
 | Guide | Link |
 |---|---|
@@ -16,6 +16,31 @@
 | Interpretation | [`docs/RECOMMENDATION.md`](./docs/RECOMMENDATION.md) |
 | Corpus policy | [`docs/CORPUS.md`](./docs/CORPUS.md) |
 | Interactive report | [`results/interactive-report.html`](./results/interactive-report.html) |
+
+## Install with your AI assistant
+
+Paste this prompt into Claude Code, Cursor, Codex, Gemini CLI, or any coding assistant with terminal access to install and smoke-test `ocr-bench` on your machine:
+
+```text
+You are installing ocr-bench (https://github.com/Ryfter/ocr-bench). After cloning, follow docs/RUNNING.md for details.
+
+1) Detect hardware: OS (Windows / macOS Apple Silicon / Linux), GPU & VRAM (nvidia-smi) or Apple chip & unified RAM, Python 3.11+, free disk space, and optional tools (ollama, tesseract, docker).
+
+2) Ask before downloading large model caches (often 15–40 GB):
+   - Where to clone the repo and set OCR_BENCH_VENVS + OCR_BENCH_TMP (isolated engine venvs + caches).
+   - Which engines to install: CUDA GPU → core,pymupdf4llm,docling,granite-docling,marker,mineru,paddleocr; Apple Silicon → same (PaddleOCR is CPU-only on Mac; Granite prefers MLX); CPU-only → start with core,pymupdf4llm,docling. GROBID needs Docker/Java.
+   - Path to their test PDFs, or stop after install + unit tests only.
+
+3) Install:
+   - git clone https://github.com/Ryfter/ocr-bench && cd ocr-bench
+   - python3.11+ -m venv .venv; activate; pip install -e ".[dev]"
+   - Verify: pytest -q && ocr-bench --version && ocr-bench list-engines
+   - Provision per-engine venvs: scripts/setup_venvs.ps1 (Windows) or scripts/setup_venvs.sh (macOS/Linux) per docs/RUNNING.md
+
+4) If they gave PDFs: warm weights once with ocr-bench run --online, then offline ocr-bench run, ocr-bench score, ocr-bench report → SCORESHEET.md and results/interactive-report.html (ocr-bench report --html).
+
+5) Guardrails: never modify their PDFs; never git-commit PDFs or raw outputs; one venv per engine; end with disk used, what was installed, and exact commands to re-run.
+```
 
 ### Benchmark pipeline
 
@@ -526,6 +551,18 @@ Covers **both** published hardware targets (`p4-full`, `apple-m4-24gb`). Your co
 - [docs/CORPUS.md](./docs/CORPUS.md) — corpus composition & synthetic recipe
 - [docs/N8N-WEBHOOK.md](./docs/N8N-WEBHOOK.md) — `results.json` / `scores.json` contract
 - [SPEC.md](./SPEC.md) · [AGENTS.md](./AGENTS.md)
+
+<!-- local-ai-benchmark-suite:start -->
+## Local AI Benchmark Suite
+
+Part of a three-repo suite for benchmarking local AI models on your own hardware and your own files:
+
+| Repo | What it benchmarks |
+|---|---|
+| **[ocr-bench](https://github.com/Ryfter/ocr-bench)** | Local OCR & PDF-to-Markdown: benchmarks local PDF-to-Markdown and OCR engines on your own documents, scoring quality (unit checks, text similarity, tables, math, scholarly references, optional VLM judge) alongside warm latency, Total Wall, and VRAM/RSS. |
+| **[asr-bench](https://github.com/Ryfter/asr-bench)** | Local Speech-to-Text (ASR): benchmarks local speech recognition models on your own audio files with CLI execution and Markdown scorecards. |
+| **[bench-gauntlet](https://github.com/Ryfter/bench-gauntlet)** | Local LLMs: standalone, privacy-aware benchmarking harness for OpenAI-compatible endpoints that empirically rates which local LLM is best at which job and at what resource cost on your hardware. |
+<!-- local-ai-benchmark-suite:end -->
 
 ## License
 
