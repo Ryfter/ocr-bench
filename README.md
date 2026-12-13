@@ -57,7 +57,7 @@ Published runs use the same private **45-document / 423-page** corpus on **`rtx-
 
 ### Interactive report (offline HTML)
 
-Open [`results/interactive-report.html`](./results/interactive-report.html) from disk. Filter by hardware target, sort by **Total Wall** or specialty score, and compare engines side by side.
+Open [`results/interactive-report.html`](./results/interactive-report.html) from disk. The report starts with **hardware winners** per target (overall + specialties) and an interactive **monthly local-vs-cloud cost** calculator driven by measured warm s/page. Filter by hardware target, sort by **Total Wall** or specialty score, and compare engines side by side.
 
 | Leaderboard & scatter | Specialty tab | Degradation / stress |
 |---|---|---|
@@ -320,7 +320,7 @@ ocr-bench score --run ./results/demo --corpus "$OCR_BENCH_CORPUS"
 ocr-bench report --run ./results/demo --out ./results/demo/SCORESHEET.md
 ```
 
-Useful flags: `--device cuda|mps|cpu` (default `mps` on Apple Silicon, else `cuda`), `--docs math-01,fin-02` (subset), `--merge` (add or replace one engine in an existing `results.json`), `--judge-from <scores.json>` (rescore without new judge calls), `--check-scope document`, `--granite-backend auto|mlx|transformers`, `--mineru-per-page`.
+Useful flags: `--smoke` (first three docs, `pymupdf4llm,docling`, no synthetic stress — quick hardware check), `--device cuda|mps|cpu` (default `mps` on Apple Silicon, else `cuda`), `--docs math-01,fin-02` (subset), `--merge` (add or replace one engine in an existing `results.json`), `--judge-from <scores.json>` (rescore without new judge calls), `--check-scope document`, `--granite-backend auto|mlx|transformers`, `--mineru-per-page`.
 
 Raw Markdown stays in `results/<run-id>/outputs/` and is git-ignored. A published run commits `scores.json` and `SCORESHEET.md`.
 

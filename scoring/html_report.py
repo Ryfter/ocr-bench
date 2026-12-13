@@ -50,6 +50,16 @@ tr { cursor: pointer; }
 section { background: #fff; border: 1px solid #ddd4c6; padding: 12px; }
 dl { display: grid; grid-template-columns: 9rem 1fr; gap: 2px 8px; margin: 8px 0; }
 dt { color: #5c564c; }
+.panel { background: #fff; border: 1px solid #ddd4c6; padding: 12px; margin-bottom: 16px; }
+.takeaway-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 12px; }
+.takeaway-card { border: 1px solid #eee6da; padding: 10px; border-radius: 6px; }
+.takeaway-card h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.takeaway-card ul { margin: 6px 0 0; padding-left: 1.2rem; }
+.cost-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 8px; margin: 8px 0; }
+.cost-grid label { display: block; font-size: 0.85rem; color: #5c564c; margin-bottom: 2px; }
+.cost-grid input { width: 100%; box-sizing: border-box; font: inherit; padding: 4px 6px;
+  border: 1px solid #cfc6b8; border-radius: 4px; }
+.cost-note { font-size: 0.85rem; color: #5c564c; margin: 0 0 8px; }
 @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -59,6 +69,15 @@ dt { color: #5c564c; }
 <p class="note">Offline report. Nothing is loaded from the network. Speed ratio is warm seconds per page of the first target id divided by the second.</p>
 </header>
 <main>
+<section class="panel" id="takeaways"><h2>My local stack / hardware winners</h2><div id="takeaway-body"></div></section>
+<section class="panel" id="cost-calc">
+<h2>Monthly local vs cloud cost</h2>
+<p class="cost-note">Uses each engine&rsquo;s measured warm seconds per page from this report. Cloud $/1,000 pages, system wattage, and $/kWh are editable reference assumptions (not live vendor quotes). Local cost is electricity only.</p>
+<div id="cost-inputs" class="cost-grid"></div>
+<table><thead><tr>
+<th>Target</th><th>Engine</th><th>Warm s/p</th><th>Est. processing</th><th>Local elec.</th><th>Cloud</th><th>Monthly savings</th><th>Annual savings</th>
+</tr></thead><tbody id="cost-tbody"></tbody></table>
+</section>
 <div id="filters" class="row"></div>
 <div id="tabs" class="row"></div>
 <svg id="scatter" viewBox="0 0 720 380" role="img"></svg>
@@ -77,6 +96,17 @@ _TAIL = """</script>
   var DATA = JSON.parse(document.getElementById("report-data").textContent);
   var COLORS = ["#9a3412", "#1e4d7b", "#3f6212", "#7c4a12"];
   var state = { target: "both", tab: "math", sortKey: "", sortDir: -1, selected: "" };
+  var costInputs = {};
+  function initCostInputs() {
+    var a = DATA.cost_assumptions || {};
+    costInputs = {
+      pages_per_month: a.pages_per_month != null ? a.pages_per_month : 10000,
+      cloud_usd_per_1000_pages: a.cloud_usd_per_1000_pages != null ? a.cloud_usd_per_1000_pages : 1.5,
+      system_watts: a.system_watts != null ? a.system_watts : 250,
+      usd_per_kwh: a.usd_per_kwh != null ? a.usd_per_kwh : 0.15
+    };
+  }
+  initCostInputs();
   var svg = document.getElementById("scatter");
   var NS = svg.namespaceURI;
   var W = 720, H = 380, L = 52, R = 16, T = 16, B = 40;
@@ -151,6 +181,129 @@ _TAIL = """</script>
   }
   function pct(v) {
     return isNum(v) ? (v * 100).toFixed(1) + "%" : num(v, 1);
+  }
+  function usd(v) {
+    return isNum(v) ? "$" + v.toFixed(2) : "\\u2014";
+  }
+  function formatProcHours(h) {
+    if (!isNum(h)) return "\\u2014";
+    if (h >= 24) return (h / 24).toFixed(1) + " days";
+    if (h >= 1) return h.toFixed(1) + " h";
+    return Math.round(h * 60) + " min";
+  }
+  function estimateCosts(warm) {
+    var pages = Number(costInputs.pages_per_month);
+    var cloudRate = Number(costInputs.cloud_usd_per_1000_pages);
+    var watts = Number(costInputs.system_watts);
+    var kwhPrice = Number(costInputs.usd_per_kwh);
+    var cloud = (pages / 1000) * cloudRate;
+    if (!isNum(warm) || warm <= 0 || !(pages > 0)) {
+      return {
+        processing_hours: null,
+        local_electricity_usd: null,
+        cloud_usd: cloud,
+        monthly_savings_usd: null,
+        annual_savings_usd: null
+      };
+    }
+    var seconds = pages * warm;
+    var hours = seconds / 3600;
+    var kwh = (watts / 1000) * hours;
+    var local = kwh * kwhPrice;
+    var savings = cloud - local;
+    return {
+      processing_hours: hours,
+      local_electricity_usd: local,
+      cloud_usd: cloud,
+      monthly_savings_usd: savings,
+      annual_savings_usd: savings * 12
+    };
+  }
+  function drawTakeaways() {
+    var host = document.getElementById("takeaway-body");
+    clear(host);
+    var blocks = DATA.hardware_winners || [];
+    if (!blocks.length) {
+      el("p", host, "Register eval runs to see per-target winners.");
+      return;
+    }
+    var grid = el("div", host);
+    grid.className = "takeaway-grid";
+    blocks.forEach(function (block) {
+      var card = el("div", grid);
+      card.className = "takeaway-card";
+      el("h3", card, block.label || block.hardware_target);
+      var ov = block.overall || {};
+      el("p", card, "Overall: " + (ov.display || ov.engine_id || "\\u2014")
+        + " (" + overallText({ overall_score: ov.overall_score, not_run: false, references_only: false }) + "), warm "
+        + num(ov.warm_s_per_page, 2) + " s/p");
+      if (ov.mem_note) el("p", card, ov.mem_note);
+      var specs = block.specialty_winners || {};
+      var keys = Object.keys(specs).sort();
+      if (keys.length) {
+        var list = el("ul", card);
+        keys.forEach(function (spec) {
+          var w = specs[spec];
+          el("li", list, spec + ": " + (w.display || w.engine_id) + " (" + num(w.score, 1) + ")");
+        });
+      }
+    });
+  }
+  function drawCostInputs() {
+    var host = document.getElementById("cost-inputs");
+    clear(host);
+    var fields = [
+      ["pages_per_month", "PDF pages / month"],
+      ["cloud_usd_per_1000_pages", "Cloud OCR ($ / 1,000 pages)"],
+      ["system_watts", "System / GPU watts (reference)"],
+      ["usd_per_kwh", "Electricity ($ / kWh)"]
+    ];
+    fields.forEach(function (pair) {
+      var wrap = el("div", host);
+      el("label", wrap, pair[1]);
+      var input = el("input", wrap);
+      input.type = "number";
+      input.min = "0";
+      input.step = pair[0] === "pages_per_month" ? "100" : "0.01";
+      input.value = String(costInputs[pair[0]]);
+      input.addEventListener("change", function () {
+        var v = parseFloat(input.value);
+        if (isFinite(v) && v >= 0) costInputs[pair[0]] = v;
+        drawCostTable(shownRows());
+      });
+    });
+  }
+  function drawCostTable(rows) {
+    var body = document.getElementById("cost-tbody");
+    clear(body);
+    var ranked = rows.slice().filter(function (row) {
+      return isNum(row.warm_s_per_page) && row.warm_s_per_page > 0 && !row.not_run;
+    });
+    ranked.sort(function (a, b) {
+      var sa = estimateCosts(a.warm_s_per_page).monthly_savings_usd;
+      var sb = estimateCosts(b.warm_s_per_page).monthly_savings_usd;
+      if (!isNum(sa) && !isNum(sb)) return 0;
+      if (!isNum(sa)) return 1;
+      if (!isNum(sb)) return -1;
+      return sb - sa;
+    });
+    ranked.forEach(function (row) {
+      var costs = estimateCosts(row.warm_s_per_page);
+      var line = el("tr", body);
+      el("td", line, row.label || row.hardware_target);
+      el("td", line, engineText(row));
+      el("td", line, num(row.warm_s_per_page, 2));
+      el("td", line, formatProcHours(costs.processing_hours));
+      el("td", line, usd(costs.local_electricity_usd));
+      el("td", line, usd(costs.cloud_usd));
+      el("td", line, usd(costs.monthly_savings_usd));
+      el("td", line, usd(costs.annual_savings_usd));
+    });
+    if (!ranked.length) {
+      var empty = el("tr", body);
+      el("td", empty, "No warm timings for this hardware filter.");
+      empty.firstChild.colSpan = 8;
+    }
   }
   function memText(row) {
     if (isNum(row.peak_vram_delta_mb)) return "+" + Math.round(row.peak_vram_delta_mb) + " MB";
@@ -443,6 +596,9 @@ _TAIL = """</script>
     if (!stillVisible) {
       state.selected = rows.length ? rowKey(rows[0]) : "";
     }
+    drawTakeaways();
+    drawCostInputs();
+    drawCostTable(rows);
     drawFilters();
     drawTabs();
     drawLegend();

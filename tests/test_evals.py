@@ -394,8 +394,11 @@ def test_html_has_no_http_assets_and_escapes_hostile_name():
             "docs": [{"slug": "math-01", "specialty": "math", "display": HOSTILE}],
         }],
         "comparisons": [],
+        "hardware_winners": [],
+        "cost_assumptions": {"pages_per_month": 1000, "cloud_usd_per_1000_pages": 2.0, "system_watts": 100.0, "usd_per_kwh": 0.1},
     }
     html = render_interactive_html(data)
+    assert "estimateCosts" in html
     assert not re.search(r"https?://", html)
     assert "url(" not in html
     assert "innerHTML" not in html
@@ -425,6 +428,10 @@ def test_html_renders_both_targets_and_matches_report_data(tmp_path, monkeypatch
     data = json.loads(json_path.read_text(encoding="utf-8"))
     assert json.loads(_payload(html)) == data
     assert {t["hardware_target"] for t in data["targets"]} == {"rtx-5090-32gb", "apple-m4-24gb"}
+    assert "hardware winners" in html.lower()
+    assert "Monthly local vs cloud cost" in html
+    assert data["hardware_winners"]
+    assert data["cost_assumptions"]["pages_per_month"] == 10000
     comp = data["comparisons"][0]
     assert comp["engine_id"] == "alpha"
     assert comp["speed_ratio"] == 0.5
@@ -471,3 +478,56 @@ def test_markdown_report_cli_still_reads_one_run(tmp_path, monkeypatch):
     text = out.read_text(encoding="utf-8")
     assert "run-a" in text
     assert "Alpha" in text
+
+
+def test_cost_estimate_math():
+    from scoring.cost_calculator import estimate_row_costs
+
+    # 10k pages, 2 s/page => 20_000 s ~ 5.56 h; 250 W => ~1.39 kWh @ $0.15 => ~$0.21 local
+    # cloud: 10k/1000 * 1.5 = $15
+    row = estimate_row_costs(2.0, 10_000, 1.5, 250.0, 0.15)
+    assert row["cloud_usd"] == 15.0
+    assert row["processing_hours"] == pytest.approx(20000 / 3600, rel=1e-3)
+    assert row["local_electricity_usd"] == pytest.approx(1.3889 * 0.15, rel=1e-2)
+    assert row["monthly_savings_usd"] == pytest.approx(15.0 - row["local_electricity_usd"], rel=1e-3)
+    assert row["annual_savings_usd"] == pytest.approx(row["monthly_savings_usd"] * 12, rel=1e-3)
+
+
+def test_hardware_winners_per_target():
+    from scoring.cost_calculator import compute_hardware_winners
+    from scoring.report import SPECIALTIES
+
+    rows = [
+        {
+            "hardware_target": "a",
+            "label": "A",
+            "engine_id": "fast",
+            "display": "Fast",
+            "overall_score": 70.0,
+            "warm_s_per_page": 1.0,
+            "peak_vram_delta_mb": 1000,
+            "specialty_scores": {"math": 80.0, "finance": 60.0},
+            "not_run": False,
+            "references_only": False,
+        },
+        {
+            "hardware_target": "a",
+            "label": "A",
+            "engine_id": "quality",
+            "display": "Quality",
+            "overall_score": 90.0,
+            "warm_s_per_page": 5.0,
+            "peak_mem_delta_mb": 8000,
+            "mem_kind": "unified-rss",
+            "specialty_scores": {"math": 70.0, "finance": 95.0},
+            "not_run": False,
+            "references_only": False,
+        },
+    ]
+    winners = compute_hardware_winners(rows, list(SPECIALTIES) + ["degraded", "refs"])
+    assert len(winners) == 1
+    block = winners[0]
+    assert block["overall"]["engine_id"] == "quality"
+    assert block["overall"]["mem_note"] == "+8000 MB RSS (unified memory)"
+    assert block["specialty_winners"]["math"]["engine_id"] == "fast"
+    assert block["specialty_winners"]["finance"]["engine_id"] == "quality"

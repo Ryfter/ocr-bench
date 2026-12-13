@@ -148,6 +148,9 @@ DEFAULT_ENGINE_LIST = [
     "grobid",
 ]
 
+SMOKE_ENGINE_LIST = ["pymupdf4llm", "docling"]
+SMOKE_MAX_DOCS = 3
+
 
 def default_device() -> str:
     if sys.platform == "darwin" and platform.machine() == "arm64":
@@ -368,11 +371,33 @@ def _write_results_json(
 
 # ---- Subcommands ------------------------------------------------------------
 
+def apply_smoke_defaults(args: argparse.Namespace) -> bool:
+    """Apply quick smoke-test run defaults. Returns True when smoke mode is active."""
+    if not getattr(args, "smoke", False):
+        return False
+    if args.max_docs is None:
+        args.max_docs = SMOKE_MAX_DOCS
+    if args.engines == ",".join(DEFAULT_ENGINE_LIST):
+        args.engines = ",".join(SMOKE_ENGINE_LIST)
+    if not args.no_synthetic:
+        args.no_synthetic = True
+    return True
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     corpus_dir = Path(args.corpus)
     results_dir = Path(args.results)
     tmp_dir = Path(args.tmp)
     venvs_dir = Path(args.venvs) if args.venvs else (tmp_dir / "venvs")
+
+    if apply_smoke_defaults(args):
+        if args.run_id is None:
+            args.run_id = datetime.now(timezone.utc).strftime("%Y%m%d-smoke")
+        print(
+            f"Smoke test: first {args.max_docs} corpus doc(s), engines={args.engines}, "
+            "synthetic stress set skipped.",
+            file=sys.stderr,
+        )
 
     run_id = args.run_id or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     docs, manifest_sha = load_corpus(corpus_dir, include_synthetic=not args.no_synthetic)
@@ -761,6 +786,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--engines", default=",".join(DEFAULT_ENGINE_LIST))
     p_run.add_argument("--docs", default=None, help="Comma-separated subset of doc slugs")
     p_run.add_argument("--max-docs", type=int, default=None)
+    p_run.add_argument(
+        "--smoke",
+        action="store_true",
+        help=(
+            "Quick hardware check: first 3 corpus docs (override with --max-docs), "
+            "engines pymupdf4llm,docling unless --engines is set, skips synthetic stress docs"
+        ),
+    )
     p_run.add_argument("--no-synthetic", action="store_true")
     p_run.add_argument("--timeout", type=int, default=900, help="Per-doc timeout in seconds")
     p_run.add_argument(

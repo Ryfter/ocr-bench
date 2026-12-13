@@ -763,3 +763,22 @@ def test_report_flags_document_scoped_checks():
     md = render_markdown_report(scores)
     assert "`whole`" in md.split("## 2.")[0].split("Check scope")[1]
     assert "`paged`" not in md.split("## 2.")[0].split("Check scope")[1]
+
+
+def test_smoke_defaults_apply_only_when_requested():
+    ap = ocr_bench.build_parser()
+    normal = ap.parse_args(["run", "--corpus", "./corpus"])
+    assert ocr_bench.apply_smoke_defaults(normal) is False
+    assert normal.max_docs is None
+    assert normal.no_synthetic is False
+
+    smoke = ap.parse_args(["run", "--smoke", "--corpus", "./corpus"])
+    assert ocr_bench.apply_smoke_defaults(smoke) is True
+    assert smoke.max_docs == ocr_bench.SMOKE_MAX_DOCS
+    assert smoke.engines == "pymupdf4llm,docling"
+    assert smoke.no_synthetic is True
+
+    custom = ap.parse_args(["run", "--smoke", "--engines", "marker", "--max-docs", "2", "--corpus", "./corpus"])
+    ocr_bench.apply_smoke_defaults(custom)
+    assert custom.max_docs == 2
+    assert custom.engines == "marker"

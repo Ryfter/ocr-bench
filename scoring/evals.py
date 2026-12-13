@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from scoring.cost_calculator import DEFAULT_COST_ASSUMPTIONS, compute_hardware_winners
 from scoring.html_report import render_interactive_html
 from scoring.report import SPECIALTIES, format_total_wall_sec
 
@@ -641,12 +642,15 @@ def build_report_data(root: Path) -> Dict[str, Any]:
             "speed_ratio": ratio,
             "speed_ratio_of": ratio_of,
         })
+    specialty_tabs = list(REPORT_TABS)
     return {
         "schema_version": SCHEMA_VERSION,
         "targets": targets,
-        "specialties": list(REPORT_TABS),
+        "specialties": specialty_tabs,
         "rows": rows,
         "comparisons": comparisons,
+        "hardware_winners": compute_hardware_winners(rows, specialty_tabs),
+        "cost_assumptions": dict(DEFAULT_COST_ASSUMPTIONS),
     }
 
 
