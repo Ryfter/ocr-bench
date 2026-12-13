@@ -177,6 +177,100 @@
       ]
     }
   ],
+  "cost_assumptions": {
+    "cloud_usd_per_1000_pages": 1.5,
+    "pages_per_month": 10000.0,
+    "system_watts": 250.0,
+    "usd_per_kwh": 0.15
+  },
+  "hardware_winners": [
+    {
+      "hardware_target": "apple-m4-24gb",
+      "label": "Apple M4 24 GB",
+      "overall": {
+        "display": "Granite-Docling V2 2B",
+        "engine_id": "granite-docling",
+        "mem_note": "+5499 MB RSS (unified memory)",
+        "overall_score": 87.51,
+        "warm_s_per_page": 22.811
+      },
+      "specialty_winners": {
+        "business": {
+          "display": "Granite-Docling V2 2B",
+          "engine_id": "granite-docling",
+          "score": 89.49
+        },
+        "diagrams": {
+          "display": "Granite-Docling V2 2B",
+          "engine_id": "granite-docling",
+          "score": 81.27
+        },
+        "finance": {
+          "display": "PyMuPDF4LLM (CPU baseline)",
+          "engine_id": "pymupdf4llm",
+          "score": 93.87
+        },
+        "math": {
+          "display": "Granite-Docling V2 2B",
+          "engine_id": "granite-docling",
+          "score": 90.85
+        },
+        "pictures": {
+          "display": "Granite-Docling V2 2B",
+          "engine_id": "granite-docling",
+          "score": 75.55
+        },
+        "science": {
+          "display": "MinerU 2.5",
+          "engine_id": "mineru",
+          "score": 88.58
+        }
+      }
+    },
+    {
+      "hardware_target": "rtx-5090-32gb",
+      "label": "RTX 5090 32 GB",
+      "overall": {
+        "display": "Granite-Docling V2 2B",
+        "engine_id": "granite-docling",
+        "mem_note": "+29455 MB VRAM delta",
+        "overall_score": 83.51,
+        "warm_s_per_page": 9.416
+      },
+      "specialty_winners": {
+        "business": {
+          "display": "Granite-Docling V2 2B",
+          "engine_id": "granite-docling",
+          "score": 89.48
+        },
+        "diagrams": {
+          "display": "Granite-Docling V2 2B",
+          "engine_id": "granite-docling",
+          "score": 81.09
+        },
+        "finance": {
+          "display": "Granite-Docling V2 2B",
+          "engine_id": "granite-docling",
+          "score": 92.73
+        },
+        "math": {
+          "display": "Granite-Docling V2 2B",
+          "engine_id": "granite-docling",
+          "score": 90.85
+        },
+        "pictures": {
+          "display": "MinerU 2.5",
+          "engine_id": "mineru",
+          "score": 68.83
+        },
+        "science": {
+          "display": "MinerU 2.5",
+          "engine_id": "mineru",
+          "score": 87.15
+        }
+      }
+    }
+  ],
   "rows": [
     {
       "backend": "docling-vlm-mlx:ibm-granite/granite-docling-v2-2b-mlx",

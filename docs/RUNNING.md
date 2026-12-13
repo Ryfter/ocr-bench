@@ -113,9 +113,20 @@ ocr-bench run --corpus "$OCR_BENCH_CORPUS" --results ./results \
   --device cuda          # or mps on Apple Silicon; see README Apple table
 ```
 
+### Quick smoke test
+
+Before a full corpus run, verify venvs and hardware on a tiny slice:
+
+```bash
+ocr-bench run --smoke --online --corpus "$OCR_BENCH_CORPUS" --results ./results
+```
+
+`--smoke` selects the **first three** real corpus documents (override with `--max-docs`), runs **`pymupdf4llm` and `docling`** unless you pass `--engines`, skips synthetic stress PDFs, and defaults `--run-id` to `YYYYMMDD-smoke`. Then score and open the per-run sheet as usual.
+
 Useful flags:
 
 - `--merge` — add/replace engines in an existing `results.json`.
+- `--smoke` — fast subset for first-time setup (see above).
 - `--docs slug1,slug2` — subset for debugging.
 - `--mineru-per-page` — per-page MinerU CLI for check scope (much slower; see METHODOLOGY §4.2).
 - `--granite-backend auto|mlx|transformers` — Granite-Docling backend selection on Mac.
@@ -166,6 +177,8 @@ ocr-bench report --html --out results/interactive-report.html \
 ```
 
 Open `results/interactive-report.html` from disk; it embeds JSON and does not fetch the network.
+
+At the top, **My local stack / hardware winners** summarizes the best overall engine and specialty leaders on each registered hardware target (CUDA VRAM deltas and Apple Silicon RSS are labeled separately). The **Monthly local vs cloud cost** block uses measured warm seconds per page from the registry: enter PDF pages per month and edit reference assumptions for cloud OCR pricing ($/1,000 pages), system wattage, and $/kWh to see estimated processing time, local electricity cost, cloud cost, and savings. Those dollar rates are editable reference values, not live vendor quotes.
 
 ## Troubleshooting
 
