@@ -12,6 +12,7 @@ Implements exact weights and tables specified in docs/METHODOLOGY.md:
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -89,6 +90,24 @@ def _fmt_num(val: Optional[float], decimals: int = 2, suffix: str = "") -> str:
     if val is None:
         return "—"
     return f"{val:.{decimals}f}{suffix}"
+
+
+def format_total_wall_sec(sec: Optional[float]) -> str:
+    """Human-readable end-to-end wall time for a full engine run (failures included)."""
+    if sec is None or not isinstance(sec, (int, float)):
+        return "—"
+    if not math.isfinite(sec) or sec < 0:
+        return "—"
+    total = int(round(float(sec)))
+    if total >= 3600:
+        hours = total // 3600
+        minutes = (total % 3600) // 60
+        return f"{hours}h {minutes}m" if minutes else f"{hours}h"
+    if total >= 60:
+        minutes = total // 60
+        seconds = total % 60
+        return f"{minutes}m {seconds}s"
+    return f"{total}s"
 
 
 def compute_weighted_score(
@@ -206,6 +225,7 @@ def aggregate_scores(
             "display": eng.get("display", eid),
             "backend": eng.get("backend", ""),
             "version": eng.get("version", ""),
+            "device": eng.get("device", ""),
             "references_only": ref_only,
             "not_run": not_run,
             "overall_score": overall,
@@ -220,13 +240,15 @@ def aggregate_scores(
             "speed_vram": {
                 "attempted_docs": attempted_docs,
                 "total_pages": summary.get("total_pages", 0),
-                "total_wall_sec": summary.get("total_wall_sec", 0.0),
+                "total_wall_sec": summary.get("total_wall_sec"),
                 "cold_sec": summary.get("cold_sec"),
                 "cold_s_per_page": summary.get("cold_s_per_page"),
                 "warm_median_s_per_page": summary.get("warm_median_s_per_page"),
                 "warm_mean_s_per_page": summary.get("warm_mean_s_per_page"),
                 "peak_vram_delta_mb": summary.get("peak_vram_delta_mb"),
                 "peak_vram_raw_mb": summary.get("peak_vram_raw_mb"),
+                "peak_mem_delta_mb": summary.get("peak_mem_delta_mb"),
+                "mem_kind": summary.get("mem_kind"),
                 "fail_empty_rate": fail_empty_rate,
             },
             "notes": eng.get("notes", ""),
@@ -321,13 +343,30 @@ def aggregate_scores(
     }
 
 
+def _mem_delta_cell(sv: Dict[str, Any]) -> str:
+    if sv.get("peak_vram_delta_mb") is not None:
+        return f"+{sv['peak_vram_delta_mb']:.0f} MB"
+    if sv.get("peak_mem_delta_mb") is not None and sv.get("mem_kind") == "unified-rss":
+        return f"+{sv['peak_mem_delta_mb']:.0f} MB (RSS)"
+    return "—"
+
+
+def _hardware_label(hw: Dict[str, Any]) -> str:
+    if hw.get("gpu"):
+        vram_tot = f" ({hw['vram_total_mb']:.0f} MiB)" if hw.get("vram_total_mb") else ""
+        return f"{_md_escape(hw['gpu'])}{vram_tot}"
+    if hw.get("chip"):
+        mem = f", {hw['total_memory_gb']:.0f} GB unified memory" if hw.get("total_memory_gb") else ""
+        os_s = f", {_md_escape(hw['os_version'])}" if hw.get("os_version") else ""
+        return f"{_md_escape(hw['chip'])}{mem}{os_s}"
+    return "CPU-only"
+
+
 def render_markdown_report(scores: Dict[str, Any]) -> str:
     """Render the full ocr-bench Markdown scoresheet including per-doc appendix."""
     lines: List[str] = []
     run_id = scores.get("run_id", "unknown")
     hw = scores.get("hardware") or {}
-    gpu = hw.get("gpu") or "CPU-only"
-    vram_tot = f" ({hw['vram_total_mb']:.0f} MiB)" if hw.get("vram_total_mb") else ""
     offline_mode = bool(scores.get("offline_mode", True))
     offline_env = scores.get("offline_env") or {}
     if offline_env:
@@ -339,7 +378,7 @@ def render_markdown_report(scores: Dict[str, Any]) -> str:
     lines.append(f"# ocr-bench Report — `{_md_escape(run_id)}`")
     lines.append("")
     lines.append(f"- **Timestamp (UTC):** {scores.get('timestamp_utc', 'n/a')}")
-    lines.append(f"- **Hardware:** {_md_escape(gpu)}{vram_tot}")
+    lines.append(f"- **Hardware:** {_hardware_label(hw)}")
     lines.append(f"- **Offline conversion mode:** {offline_line}")
     lines.append("- **Methodology:** See `docs/METHODOLOGY.md` (weights renormalized automatically over active metrics).")
     lines.append(
@@ -351,12 +390,17 @@ def render_markdown_report(scores: Dict[str, Any]) -> str:
     all_rows = scores.get("leaderboard", [])
     active_rows = [r for r in all_rows if not r.get("not_run") and (r.get("speed_vram", {}).get("attempted_docs", 0) > 0)]
     skipped_rows = [r for r in all_rows if r not in active_rows]
+    unified = any(r.get("speed_vram", {}).get("mem_kind") == "unified-rss" for r in active_rows)
+    mem_hdr = "Peak Mem Δ" if unified else "Peak VRAM Δ"
 
     # 1. Overall Weighted Leaderboard (omits engines with 0 attempted docs)
     lines.append("## 1. Overall Weighted Leaderboard")
     lines.append("")
-    lines.append("| Rank | Engine | Overall (0–100) | Checks% | Synth OCR% | Text Sim% | Struct/Math% | VLM Judge% | Fail/Empty% | Warm s/p | Peak VRAM Δ |")
-    lines.append("|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    lines.append(
+        f"| Rank | Engine | Overall (0–100) | Checks% | Synth OCR% | Text Sim% | Struct/Math% "
+        f"| VLM Judge% | Fail/Empty% | Warm s/p | Total Wall | {mem_hdr} |"
+    )
+    lines.append("|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     rank = 0
     for row in active_rows:
         comps = row.get("components", {})
@@ -368,7 +412,7 @@ def render_markdown_report(scores: Dict[str, Any]) -> str:
             rank += 1
             rk_str = str(rank)
             ov_str = _fmt_num(row.get("overall_score"), 1)
-        vram_s = f"+{sv['peak_vram_delta_mb']:.0f} MB" if sv.get("peak_vram_delta_mb") is not None else "—"
+        vram_s = _mem_delta_cell(sv)
         lines.append(
             f"| {rk_str} | **{_md_escape(row['display'])}** (`{_md_escape(row['engine_id'])}`) "
             f"| **{ov_str}** "
@@ -379,9 +423,17 @@ def render_markdown_report(scores: Dict[str, Any]) -> str:
             f"| {_fmt_pct(comps.get('vlm_judge_norm'))} "
             f"| {_fmt_pct(sv.get('fail_empty_rate'))} "
             f"| {_fmt_num(sv.get('warm_median_s_per_page'), 2, 's')} "
+            f"| {format_total_wall_sec(sv.get('total_wall_sec'))} "
             f"| {vram_s} |"
         )
     lines.append("")
+    if unified:
+        lines.append(
+            "> **Memory:** `(RSS)` is the runner process tree's peak resident memory on unified memory "
+            "(plus the Ollama server's growth for Ollama engines). It is not comparable 1:1 with a CUDA "
+            "VRAM delta. See `docs/METHODOLOGY.md`."
+        )
+        lines.append("")
     doc_scoped = [
         r for r in active_rows
         if not r.get("references_only") and r.get("check_scope") in ("document", "mixed")
@@ -427,19 +479,23 @@ def render_markdown_report(scores: Dict[str, Any]) -> str:
     lines.append("")
 
     # 3. Speed & VRAM Table
-    lines.append("## 3. Speed & Peak VRAM")
+    lines.append("## 3. Speed & Peak Memory" if unified else "## 3. Speed & Peak VRAM")
     lines.append("")
-    lines.append("| Engine | Backend | Docs | Pages | Cold Wall | Cold s/p | Warm Med s/p | Warm Mean s/p | Peak VRAM Δ | Peak Raw VRAM |")
-    lines.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    lines.append(
+        "| Engine | Backend | Docs | Pages | Total Wall | Cold Wall | Cold s/p | Warm Med s/p | Warm Mean s/p "
+        f"| {mem_hdr} | Peak Raw VRAM |"
+    )
+    lines.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for row in active_rows:
         sv = row.get("speed_vram", {})
-        vd = f"+{sv['peak_vram_delta_mb']:.0f} MB" if sv.get("peak_vram_delta_mb") is not None else "—"
+        vd = _mem_delta_cell(sv)
         vr = f"{sv['peak_vram_raw_mb']:.0f} MB" if sv.get("peak_vram_raw_mb") is not None else "—"
         lines.append(
             f"| {_md_escape(row['display'])} "
             f"| `{_md_escape(row.get('backend') or row['engine_id'])}` "
             f"| {sv.get('attempted_docs', 0)} "
             f"| {sv.get('total_pages', 0)} "
+            f"| {format_total_wall_sec(sv.get('total_wall_sec'))} "
             f"| {_fmt_num(sv.get('cold_sec'), 2, 's')} "
             f"| {_fmt_num(sv.get('cold_s_per_page'), 2, 's')} "
             f"| {_fmt_num(sv.get('warm_median_s_per_page'), 2, 's')} "

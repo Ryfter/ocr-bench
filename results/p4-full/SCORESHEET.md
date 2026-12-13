@@ -8,16 +8,16 @@
 
 ## 1. Overall Weighted Leaderboard
 
-| Rank | Engine | Overall (0–100) | Checks% | Synth OCR% | Text Sim% | Struct/Math% | VLM Judge% | Fail/Empty% | Warm s/p | Peak VRAM Δ |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | **Granite-Docling V2 2B** (`granite-docling`) | **83.5** | 80.0% | 85.8% | 81.1% | 91.6% | 77.6% | 6.7% | 9.42s | +29455 MB |
-| 2 | **MinerU 2.5** (`mineru`) | **83.0** | 82.3% | 82.9% | 82.0% | 90.8% | 67.3% | 0.0% | — | +11170 MB |
-| 3 | **Marker (Surya)** (`marker`) | **80.2** | 84.6% | 84.4% | 81.0% | 63.4% | 70.4% | 0.0% | 0.66s | +2 MB |
-| 4 | **DeepSeek-OCR (Ollama)** (`deepseek-ocr`) | **76.7** | 83.9% | 76.6% | 74.6% | 49.2% | 84.8% | 0.0% | 1.54s | +16844 MB |
-| 5 | **PaddleOCR PP-StructureV3** (`paddleocr`) | **70.8** | 63.1% | 74.9% | 73.4% | 84.7% | 50.6% | 0.0% | 1.16s | +29965 MB |
-| 6 | **Docling Standard** (`docling`) | **70.7** | 73.9% | 77.2% | 80.0% | 41.1% | 62.6% | 0.0% | 0.57s | +10925 MB |
-| 7 | **PyMuPDF4LLM (CPU baseline)** (`pymupdf4llm`) | **48.9** | 58.5% | 0.0% | 83.9% | 48.3% | 58.7% | 44.4% | 0.57s | +7059 MB |
-| ref-only | **GROBID (Science Refs)** (`grobid`) | **ref-only** | 0.0% | — | 6.6% | 0.0% | 4.2% | 33.3% | 0.12s | +1 MB |
+| Rank | Engine | Overall (0–100) | Checks% | Synth OCR% | Text Sim% | Struct/Math% | VLM Judge% | Fail/Empty% | Warm s/p | Total Wall | Peak VRAM Δ |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | **Granite-Docling V2 2B** (`granite-docling`) | **83.5** | 80.0% | 85.8% | 81.1% | 91.6% | 77.6% | 6.7% | 9.42s | 1h 31m | +29455 MB |
+| 2 | **MinerU 2.5** (`mineru`) | **83.0** | 82.3% | 82.9% | 82.0% | 90.8% | 67.3% | 0.0% | — | 20m 25s | +11170 MB |
+| 3 | **Marker (Surya)** (`marker`) | **80.2** | 84.6% | 84.4% | 81.0% | 63.4% | 70.4% | 0.0% | 0.66s | 5m 24s | +2 MB |
+| 4 | **DeepSeek-OCR (Ollama)** (`deepseek-ocr`) | **76.7** | 83.9% | 76.6% | 74.6% | 49.2% | 84.8% | 0.0% | 1.54s | 11m 34s | +16844 MB |
+| 5 | **PaddleOCR PP-StructureV3** (`paddleocr`) | **70.8** | 63.1% | 74.9% | 73.4% | 84.7% | 50.6% | 0.0% | 1.16s | 10m 44s | +29965 MB |
+| 6 | **Docling Standard** (`docling`) | **70.7** | 73.9% | 77.2% | 80.0% | 41.1% | 62.6% | 0.0% | 0.57s | 3m 39s | +10925 MB |
+| 7 | **PyMuPDF4LLM (CPU baseline)** (`pymupdf4llm`) | **48.9** | 58.5% | 0.0% | 83.9% | 48.3% | 58.7% | 44.4% | 0.57s | 4m 24s | +7059 MB |
+| ref-only | **GROBID (Science Refs)** (`grobid`) | **ref-only** | 0.0% | — | 6.6% | 0.0% | 4.2% | 33.3% | 0.12s | 11s | +1 MB |
 
 > **Check scope:** `mineru` wrote no per-page output, so its unit checks were scored against the whole document. Every other engine is scored per page. See `docs/METHODOLOGY.md`.
 
@@ -36,16 +36,16 @@
 
 ## 3. Speed & Peak VRAM
 
-| Engine | Backend | Docs | Pages | Cold Wall | Cold s/p | Warm Med s/p | Warm Mean s/p | Peak VRAM Δ | Peak Raw VRAM |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Granite-Docling V2 2B | `docling-vlm:ibm-granite/granite-docling-v2-2b` | 45 | 423 | 157.65s | 10.51s | 9.42s | 12.27s | +29455 MB | 31987 MB |
-| MinerU 2.5 | `mineru-vlm-transformers` | 45 | 423 | 62.72s | 4.18s | — | — | +11170 MB | 12969 MB |
-| Marker (Surya) | `marker-surya-cuda` | 45 | 423 | 24.63s | 1.64s | 0.66s | 0.73s | +2 MB | 2422 MB |
-| DeepSeek-OCR (Ollama) | `ollama:deepseek-ocr:latest` | 45 | 423 | 34.54s | 2.30s | 1.54s | 1.83s | +16844 MB | 19241 MB |
-| PaddleOCR PP-StructureV3 | `paddleocr-ppstructurev3-cuda` | 45 | 423 | 74.67s | 4.98s | 1.16s | 1.61s | +29965 MB | 31787 MB |
-| Docling Standard | `docling-standard-cuda` | 45 | 423 | 36.89s | 2.46s | 0.57s | 0.64s | +10925 MB | 13391 MB |
-| PyMuPDF4LLM (CPU baseline) | `pymupdf4llm-cpu` | 45 | 423 | 11.47s | 0.76s | 0.57s | 0.54s | +7059 MB | 9526 MB |
-| GROBID (Science Refs) | `grobid-references-only` | 6 | 83 | 3.10s | 0.26s | 0.12s | 0.12s | +1 MB | 8841 MB |
+| Engine | Backend | Docs | Pages | Total Wall | Cold Wall | Cold s/p | Warm Med s/p | Warm Mean s/p | Peak VRAM Δ | Peak Raw VRAM |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Granite-Docling V2 2B | `docling-vlm:ibm-granite/granite-docling-v2-2b` | 45 | 423 | 1h 31m | 157.65s | 10.51s | 9.42s | 12.27s | +29455 MB | 31987 MB |
+| MinerU 2.5 | `mineru-vlm-transformers` | 45 | 423 | 20m 25s | 62.72s | 4.18s | — | — | +11170 MB | 12969 MB |
+| Marker (Surya) | `marker-surya-cuda` | 45 | 423 | 5m 24s | 24.63s | 1.64s | 0.66s | 0.73s | +2 MB | 2422 MB |
+| DeepSeek-OCR (Ollama) | `ollama:deepseek-ocr:latest` | 45 | 423 | 11m 34s | 34.54s | 2.30s | 1.54s | 1.83s | +16844 MB | 19241 MB |
+| PaddleOCR PP-StructureV3 | `paddleocr-ppstructurev3-cuda` | 45 | 423 | 10m 44s | 74.67s | 4.98s | 1.16s | 1.61s | +29965 MB | 31787 MB |
+| Docling Standard | `docling-standard-cuda` | 45 | 423 | 3m 39s | 36.89s | 2.46s | 0.57s | 0.64s | +10925 MB | 13391 MB |
+| PyMuPDF4LLM (CPU baseline) | `pymupdf4llm-cpu` | 45 | 423 | 4m 24s | 11.47s | 0.76s | 0.57s | 0.54s | +7059 MB | 9526 MB |
+| GROBID (Science Refs) | `grobid-references-only` | 6 | 83 | 11s | 3.10s | 0.26s | 0.12s | 0.12s | +1 MB | 8841 MB |
 
 ## 4. Synthetic Stress Set (Image-Only, 1.5° Skew + Noise/JPEG)
 
