@@ -7,7 +7,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 · Modeled on [asr-bench](https://github.com/Ryfter/asr-bench)
 
-**Jump to:** [Install with AI](#install-with-your-ai-assistant) · [Engines tested](#engines--tools-tested) · [Headline leaderboard](#headline-leaderboard-rtx-5090--apple-m4) · [RTX 5090 results](#full-benchmark-1--nvidia-rtx-5090-32-gb) · [Apple M4 results](#full-benchmark-2--apple-m4-24-gb-unified-memory) · [Recommendations](#which-engine-should-i-use) · [Quickstart](#quickstart) · [Docs](#documentation)
+**Jump to:** [Install with AI](#install-with-your-ai-assistant) · [Engines tested](#engines--tools-tested) · [Headline leaderboard](#headline-leaderboard-rtx-5090--apple-m4) · [RTX 5090 results](#full-benchmark-1--nvidia-rtx-5090-32-gb) · [Apple M4 results](#full-benchmark-2--apple-m4-24-gb-unified-memory) · [Recommendations](#which-engine-should-i-use) · [Quickstart](#quickstart) · [Docs](#documentation) · [Benchmark suite](#local-ai-benchmark-suite)
 
 | Guide | Link |
 |---|---|
@@ -551,6 +551,18 @@ Covers **both** published hardware targets (`p4-full`, `apple-m4-24gb`). Your co
 - [docs/CORPUS.md](./docs/CORPUS.md) — corpus composition & synthetic recipe
 - [docs/N8N-WEBHOOK.md](./docs/N8N-WEBHOOK.md) — `results.json` / `scores.json` contract
 - [SPEC.md](./SPEC.md) · [AGENTS.md](./AGENTS.md)
+
+<!-- local-ai-benchmark-suite:start -->
+## Local AI Benchmark Suite
+
+Part of a three-repo suite for benchmarking local AI models on your own hardware and your own files:
+
+| Repo | What it benchmarks |
+|---|---|
+| **[ocr-bench](https://github.com/Ryfter/ocr-bench)** | Local OCR & PDF-to-Markdown: benchmarks local PDF-to-Markdown and OCR engines on your own documents, scoring quality (unit checks, text similarity, tables, math, scholarly references, optional VLM judge) alongside warm latency, Total Wall, and VRAM/RSS. |
+| **[asr-bench](https://github.com/Ryfter/asr-bench)** | Local Speech-to-Text (ASR): benchmarks local speech recognition models on your own audio files with CLI execution and Markdown scorecards. |
+| **[bench-gauntlet](https://github.com/Ryfter/bench-gauntlet)** | Local LLMs: standalone, privacy-aware benchmarking harness for OpenAI-compatible endpoints that empirically rates which local LLM is best at which job and at what resource cost on your hardware. |
+<!-- local-ai-benchmark-suite:end -->
 
 ## License
 
